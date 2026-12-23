@@ -14,13 +14,18 @@ import 'remote_store.dart';
 ///
 /// Every call gives up after [connectTimeout] without a connection, so a
 /// home cluster that is switched off fails fast instead of hanging, and
-/// the whole call after [callTimeout]. On Linux an `https_proxy` in the
+/// the whole call after [callTimeout]. A transfer takes as long as it takes,
+/// but gives up when nothing comes for [callTimeout], or nothing more goes
+/// for [stalledUpload]: a server that went away in the middle (a laptop
+/// that left the network) closes nothing, and waiting for it held up every
+/// later sync until the app was started again. On Linux an `https_proxy` in the
 /// environment is used.
 class S3Store implements RemoteStore {
   S3Store(
     this.config, {
     this.connectTimeout = const Duration(seconds: 3),
     this.callTimeout = const Duration(seconds: 30),
+    this.stalledUpload = const Duration(minutes: 2),
   }) : _minio = Minio(
          endPoint: config.endpoint.host,
          port: config.endpoint.hasPort ? config.endpoint.port : null,
@@ -34,6 +39,10 @@ class S3Store implements RemoteStore {
   final S3Config config;
   final Duration connectTimeout;
   final Duration callTimeout;
+
+  /// Longer than [callTimeout]: on a slow line what the system has taken
+  /// from the app is still on its way when the last byte is handed over.
+  final Duration stalledUpload;
   final Minio _minio;
 
   /// Runs [f] with HTTP clients that time out on connecting and honour the
@@ -103,25 +112,58 @@ class S3Store implements RemoteStore {
     Map<String, String> metadata = const {},
     void Function(int sent)? onProgress,
   }) => _call(
-    () => _minio.putObject(
-      config.bucket,
-      key,
-      bytes,
-      size: size,
-      // 16 MiB parts: a comic of a few hundred MB is a few dozen requests.
-      chunkSize: 16 * 1024 * 1024,
-      metadata: metadata,
-      onProgress: onProgress,
+    () => _whileMoving(
+      (moved) => _minio.putObject(
+        config.bucket,
+        key,
+        bytes,
+        size: size,
+        // 16 MiB parts: a comic of a few hundred MB is a few dozen requests.
+        chunkSize: 16 * 1024 * 1024,
+        metadata: metadata,
+        onProgress: (sent) {
+          if (moved()) onProgress?.call(sent);
+        },
+      ),
     ),
     timeout: false,
   );
 
+  /// Runs the upload [f], which calls the function it is given at each
+  /// piece sent (false once it was given up on), and gives up when none
+  /// went for [stalledUpload].
+  Future<T> _whileMoving<T>(Future<T> Function(bool Function() moved) f) {
+    final done = Completer<T>();
+    Timer? stalled;
+    void wait() {
+      stalled?.cancel();
+      stalled = Timer(stalledUpload, () {
+        if (!done.isCompleted) done.completeError(TimeoutException('The upload stalled', stalledUpload));
+      });
+    }
+
+    wait();
+    f(() {
+      if (done.isCompleted) return false;
+      wait();
+      return true;
+    }).then(
+      (r) {
+        if (!done.isCompleted) done.complete(r);
+      },
+      onError: (Object e, StackTrace st) {
+        if (!done.isCompleted) done.completeError(e, st);
+      },
+    );
+    return done.future.whenComplete(() => stalled?.cancel());
+  }
+
   @override
   Future<Uint8List?> get(String key) => _call(() async {
     try {
-      final stream = await _minio.getObject(config.bucket, key);
+      final stream = await _minio.getObject(config.bucket, key).timeout(callTimeout);
       final all = BytesBuilder(copy: false);
-      await for (final chunk in stream) {
+      await for (final chunk in stream.timeout(callTimeout)) {
         all.add(chunk);
       }
       return all.takeBytes();
@@ -134,9 +176,9 @@ class S3Store implements RemoteStore {
   @override
   Future<bool> download(String key, IOSink sink, {void Function(int received)? onProgress}) => _call(() async {
     try {
-      final stream = await _minio.getObject(config.bucket, key);
+      final stream = await _minio.getObject(config.bucket, key).timeout(callTimeout);
       var n = 0;
-      await for (final chunk in stream) {
+      await for (final chunk in stream.timeout(callTimeout)) {
         sink.add(chunk);
         n += chunk.length;
         onProgress?.call(n);

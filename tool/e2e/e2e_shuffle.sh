@@ -21,7 +21,7 @@ out=build/e2e-shuffle
 rm -rf "$out" && mkdir -p "$out/Comics/Mixed" "$out/home"
 mixed="$PWD/$out/Comics/Mixed"
 db="$PWD/$out/home/.local/share/org.snonux.comicredr/comicredr.sqlite"
-cp "$corpus/silver-age/reptisaurus-v2-005.cbz" "$corpus/silver-age/space-war-002.cbz" "$mixed/"
+cp "$corpus/pre-code/strange-suspense-stories-005.cbz" "$corpus/pre-code/this-magazine-is-haunted-008.cbz" "$mixed/"
 cp "$corpus/golden-age-pdf/first-love-illustrated-078.pdf" "$mixed/"
 cp -r "$corpus/modern/pepper-carrot-e06" "$mixed/"
 

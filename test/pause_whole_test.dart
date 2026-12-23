@@ -98,6 +98,24 @@ void main() {
     return c;
   }
 
+  testWidgets('a swipe held on a whole page leaves the page where it was', (tester) async {
+    final c = await openGuided(tester, whole: false);
+    Matrix4 view() => tester.state<ReaderViewState>(find.byType(ReaderView)).transform.clone();
+    final whole = view();
+    // Guided view pans with one finger, so the flick drags the page along.
+    final g = await tester.startGesture(tester.getCenter(find.byType(ReaderView)), kind: PointerDeviceKind.touch);
+    for (var i = 1; i <= 8; i++) {
+      await g.moveBy(const Offset(-30, 0), timeStamp: Duration(milliseconds: 20 * i));
+      await tester.pump();
+    }
+    expect(view(), isNot(whole));
+    await g.up(timeStamp: const Duration(milliseconds: 170));
+    await settle(tester);
+    expect(at(c), (0, false), reason: 'the first step is held');
+    expect(status(tester), contains('press again for the next page'));
+    expect(view(), whole, reason: 'the page is whole again, not left half off the screen');
+  });
+
   testWidgets('a page shown whole is wine red on arrival and holds a quick step each way', (tester) async {
     final c = await openGuided(tester, whole: false);
     expect(c.read(readerProvider).pauseWhole, isTrue, reason: 'on by default');

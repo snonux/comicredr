@@ -17,7 +17,7 @@ out=build/e2e-m8
 rm -rf "$out" && mkdir -p "$out/Comics" "$out/home"
 comics="$PWD/$out/Comics"
 db="$PWD/$out/home/.local/share/org.snonux.comicredr/comicredr.sqlite"
-cp "$corpus"/silver-age/reptisaurus-v2-005.cbz "$corpus"/silver-age/space-war-002.cbz "$comics/"
+cp "$corpus"/pre-code/strange-suspense-stories-005.cbz "$corpus"/pre-code/this-magazine-is-haunted-008.cbz "$comics/"
 cp -r "$corpus/modern/pepper-carrot-e06" "$comics/"
 
 [[ -n "${E2E_SKIP_BUILD:-}" ]] || flutter build linux --release
@@ -71,14 +71,14 @@ stop() {
 
 start
 # The shelf opens on Folders; the Books tab's grid. The second cover is
-# Reptisaurus #5.
+# Strange Suspense #5.
 tab b; key l; key l
 shot 01_book_detail
 # Its details on the right: Add to a collection, a new one called Charlton.
-click 1008 535; type Charlton; key Return
+click 1008 580; type Charlton; key Return
 shot 02_in_collection
-key l # Space War #2, into the same collection.
-click 1008 535; type Charlton; key Return
+key l # This Magazine Is Haunted #8, into the same collection.
+click 1008 580; type Charlton; key Return
 check "both books are in Charlton" \
   test "$(q "$db" "select count(*) from collection_books where name = 'Charlton' and removed_at is null")" = 2
 # The Collections tab: one collection; a click on it shows its two books.
@@ -87,15 +87,15 @@ shot 03_collections
 click 190 200
 shot 04_collection_books
 
-# Read Space War for a bit, then back to the library: a sitting.
+# Read This Magazine Is Haunted for a bit, then back to the library: a sitting.
 key l; key Return; sleep 3
 key Next; key Next; key Next; sleep 4
 shot 05_reading
 key Escape; sleep 2
 check "the sitting is in the history" \
   test "$(q "$db" "select pages from read_log")" -ge 4
-check "the Reptisaurus sidecar carries the collection" \
-  test "$(q "$comics/.reptisaurus-v2-005.cbz.crdb" "select name from collections where removed_at is null")" = Charlton
+check "the Strange Suspense sidecar carries the collection" \
+  test "$(q "$comics/.strange-suspense-stories-005.cbz.crdb" "select name from collections where removed_at is null")" = Charlton
 tab h # History
 shot 06_history
 

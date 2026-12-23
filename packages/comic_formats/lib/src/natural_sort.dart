@@ -7,11 +7,30 @@
 ///
 /// Sorting a library of thousands of comics calls this some hundred
 /// thousand times on the UI isolate, so it walks the two strings in place
-/// and makes no lists, substrings or regular expressions.
+/// and makes no lists, substrings or regular expressions. What the two begin
+/// with alike (the folders above two comics, mostly) is skipped, and only
+/// names that differ past it in letters outside ASCII are lowercased whole.
 int naturalCompare(String a, String b) {
-  a = a.toLowerCase();
-  b = b.toLowerCase();
-  var i = 0, j = 0;
+  final n = a.length < b.length ? a.length : b.length;
+  var k = 0;
+  while (k < n && a.codeUnitAt(k) == b.codeUnitAt(k)) {
+    k++;
+  }
+  if (k == a.length && k == b.length) return 0;
+  if (!_ascii(a, k) || !_ascii(b, k)) {
+    a = a.toLowerCase();
+    b = b.toLowerCase();
+    k = 0;
+  }
+  // Back to where the run of digits (or of anything else) that they part in
+  // starts, for it compares as a whole.
+  if (k > 0 && a.codeUnitAt(k - 1) != _slash) {
+    final digits = _digit(a.codeUnitAt(k - 1));
+    while (k > 0 && a.codeUnitAt(k - 1) != _slash && _digit(a.codeUnitAt(k - 1)) == digits) {
+      k--;
+    }
+  }
+  var i = k, j = k;
   while (true) {
     final ea = _end(a, i), eb = _end(b, j);
     final c = _compareName(a, i, ea, b, j, eb);
@@ -22,6 +41,19 @@ int naturalCompare(String a, String b) {
     j = eb + 1;
   }
 }
+
+const _slash = 0x2f;
+
+/// Whether [s] holds nothing but ASCII from [from] on.
+bool _ascii(String s, int from) {
+  for (var i = from; i < s.length; i++) {
+    if (s.codeUnitAt(i) > 0x7f) return false;
+  }
+  return true;
+}
+
+/// [c] in lower case, when it is an ASCII letter.
+int _lower(int c) => c >= 0x41 && c <= 0x5a ? c + 0x20 : c;
 
 /// Where the path component starting at [from] ends: the next `/` or the end.
 int _end(String s, int from) {
@@ -55,10 +87,11 @@ int _compareName(String a, int i, int ea, String b, int j, int eb) {
   return (i < ea ? 1 : 0) - (j < eb ? 1 : 0);
 }
 
-/// The runs as strings would compare: code unit by code unit, a prefix first.
+/// The runs as strings would compare, case ignored: code unit by code unit,
+/// a prefix first.
 int _compareRuns(String a, int i, int ea, String b, int j, int eb) {
   while (i < ea && j < eb) {
-    final c = a.codeUnitAt(i) - b.codeUnitAt(j);
+    final c = _lower(a.codeUnitAt(i)) - _lower(b.codeUnitAt(j));
     if (c != 0) return c < 0 ? -1 : 1;
     i++;
     j++;

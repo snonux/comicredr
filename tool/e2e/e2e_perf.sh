@@ -22,10 +22,10 @@ cd "$(dirname "$0")/../.."
 
 label=${1:-run}
 out=build/e2e-perf/$label
-bundle=build/linux/x64/release/bundle
+bundle=${COMICREDR_BUNDLE:-build/linux/x64/release/bundle}
 rm -rf "$out" && mkdir -p "$out/home/Comics/made"
 [[ -x $bundle/comicredr ]] || flutter build linux --release
-cbz=test/corpus/silver-age/reptisaurus-v2-005.cbz
+cbz=test/corpus/golden-age/all-top-comics-6.cbz
 pdf=test/corpus-modern/modern-digital/first-woman-001.pdf
 [[ -f $cbz && -f $pdf ]] || { echo "Fetch the corpus first (detector/fetch_corpus.py)"; exit 1; }
 

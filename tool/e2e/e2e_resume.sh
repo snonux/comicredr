@@ -83,6 +83,7 @@ same balloon
 
 # A zoomed, scrolled spread outside guided view.
 key v; key d; key shift+g 5 Return; key plus plus; key j j
+sleep 2 # The sharp picture of what is on screen follows the zoom.
 shot spread_before
 close_gracefully
 start;               shot spread_after

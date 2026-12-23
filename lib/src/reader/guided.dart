@@ -53,13 +53,17 @@ class PagePanels {
   final GateResult gate;
 
   final _byFrame = <(bool, double), List<List<Panel>>>{};
+  final _rightToLeft = <double, List<Panel>>{};
 
   /// The camera stops, in reading order for the book's direction; empty
   /// when the gate failed and the page is shown whole. [aspect] is the
   /// page's width over its height, so a two-page spread read right to left
   /// takes the whole right page first.
-  List<Panel> stops({required bool rightToLeft, double aspect = 1}) =>
-      gate.passed ? (rightToLeft ? readingOrder(frames, rightToLeft: true, aspect: aspect) : frames) : const [];
+  List<Panel> stops({required bool rightToLeft, double aspect = 1}) => !gate.passed
+      ? const []
+      : rightToLeft
+      ? _rightToLeft[aspect] ??= readingOrder(frames, rightToLeft: true, aspect: aspect)
+      : frames;
 
   /// The speech and thought balloons inside stop [stop], in reading order.
   /// Captions (only panels imported from elsewhere have them) are no stops.

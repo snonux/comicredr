@@ -109,8 +109,9 @@ check "* on a cover" "$(favourites)" "Alpha 1.cbz, Bravo 1.cbz"
 
 # 3. The header's star opens the Favourites, from the Books tab. Where the
 # star is, is read off the screenshot: the header's buttons are the
-# pictures 14 to 28 px wide in its row, and the star is the fifth from the
-# right (star, add a folder, shuffle, open a file, settings). Not a fixed
+# pictures 14 to 28 px wide in its row, and the star is the fourth from the
+# right (star, add a folder, shuffle, settings; the menu's dots are too
+# narrow to count). Not a fixed
 # place: a button more to its left (Continue, once a comic was read) or a
 # details pane beside the covers moves it. STAR_X overrides.
 star_in() { # star_in shot: the x of the middle of the star in that screenshot
@@ -120,7 +121,7 @@ star_in() { # star_in shot: the x of the middle of the star in that screenshot
       on && !run { start = NR - 1 }
       !on && run { w = NR - 1 - start; if (w >= 14 && w <= 28) seg[++n] = int((start + NR - 2) / 2) }
       { run = on }
-      END { if (n >= 5) print seg[n - 4] }'
+      END { if (n >= 4) print seg[n - 3] }'
 }
 # How much of the star is drawn: the outline is a few lines, the filled
 # star of the open Favourites about twice as much.

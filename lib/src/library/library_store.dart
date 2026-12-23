@@ -186,9 +186,12 @@ class LibraryBook {
   /// Every word of [query] appears in the name, title, creators, year or
   /// file name, ignoring case.
   bool matches(String query) {
-    final words = query.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
-    if (words.isEmpty) return true;
-    final hay = [
+    if (query != _query) {
+      _query = query;
+      _words = query.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    }
+    if (_words.isEmpty) return true;
+    final hay = _searched[this] ??= [
       name,
       issueTitle,
       year,
@@ -196,8 +199,15 @@ class LibraryBook {
       ...artists,
       p.basename(path),
     ].whereType<Object>().join(' ').toLowerCase();
-    return words.every(hay.contains);
+    return _words.every(hay.contains);
   }
+
+  /// The words of the query [matches] was last asked, which it is asked of
+  /// every comic in the library, and what each comic was searched in: a
+  /// search asks again at every letter typed.
+  static String _query = '';
+  static List<String> _words = const [];
+  static final _searched = Expando<String>();
 
   /// Book order: volume, then issue number, then anything else by name.
   static int bookOrder(LibraryBook a, LibraryBook b) {
@@ -276,8 +286,12 @@ List<LibraryGroup> collectionGroups(List<LibraryBook> books) {
     }
   }
   final names = by.keys.toList()..sort(naturalCompare);
+  // Worked out once a folder name, not twice a comparison: a collection of
+  // thousands took a fifth of a second to sort.
+  final keys = <String, String>{};
+  String key(LibraryBook b) => keys[b.series] ??= seriesKey(b.series);
   int byFolder(LibraryBook a, LibraryBook b) {
-    final s = naturalCompare(seriesKey(a.series), seriesKey(b.series));
+    final s = naturalCompare(key(a), key(b));
     return s != 0 ? s : LibraryBook.bookOrder(a, b);
   }
 
@@ -443,34 +457,95 @@ class LibraryStore {
   /// Changes that come while the query runs are answered by one more run,
   /// not one each: a scan writes several tables a comic, and every answer
   /// is the whole library, read and sorted on the UI isolate, so queueing a
-  /// run per change kept the app busy long after the writes ended.
+  /// run per change kept the app busy long after the writes ended. And a
+  /// run that took a while ([_worthPacing]) is, while a scan writes
+  /// ([whileScanning]), not followed by the next one at once: the more
+  /// comics the library has, the more the reading would slow the scan of
+  /// the rest down, when an answer a second shows the covers coming in as
+  /// well.
   Stream<T> _live<T>(Set<TableInfo<Table, Object?>> tables, Future<T> Function() query) async* {
+    final took = Stopwatch()..start();
     yield await query();
-    await for (final _ in _folded(db.tableUpdates(TableUpdateQuery.onAllTables(tables)))) {
-      yield await query();
+    took.stop();
+    Duration rest() => _scans == 0 || took.elapsed < _worthPacing
+        ? Duration.zero
+        : took.elapsed * 4 < _longestRest
+        ? took.elapsed * 4
+        : _longestRest;
+    await for (final _ in _folded(db.tableUpdates(TableUpdateQuery.onAllTables(tables)), rest)) {
+      took
+        ..reset()
+        ..start();
+      final answer = await query();
+      took.stop();
+      yield answer;
+    }
+  }
+
+  static const _worthPacing = Duration(milliseconds: 40);
+  static const _longestRest = Duration(seconds: 1);
+
+  int _scans = 0;
+  final _endRests = <void Function()>{};
+
+  /// Runs [scan], whose many writes the library is not read again for
+  /// one by one, only now and again; once more at the end.
+  Future<T> whileScanning<T>(Future<T> Function() scan) async {
+    _scans++;
+    try {
+      return await scan();
+    } finally {
+      if (--_scans == 0) {
+        for (final end in _endRests.toList()) {
+          end();
+        }
+      }
     }
   }
 
   /// [changes], with those that come while the listener is paused (busy
-  /// with the last one) folded into one, given when it resumes.
-  static Stream<void> _folded(Stream<void> changes) {
+  /// with the last one) folded into one, given when it resumes, or once
+  /// [rest] has gone by since, or the scan it rests for is over. A change
+  /// after a longer quiet, such as the one a key makes, is given at once.
+  Stream<void> _folded(Stream<void> changes, Duration Function() rest) {
     late final StreamController<void> out;
     StreamSubscription<void>? source;
+    Timer? resting;
     var missed = false;
+    void give() {
+      missed = false;
+      out.add(null);
+    }
+
+    void endRest() {
+      resting?.cancel();
+      resting = null;
+      _endRests.remove(endRest);
+      if (missed && !out.isPaused) give();
+    }
+
     out = StreamController<void>(
       onListen: () => source = changes.listen((_) {
-        if (out.isPaused) {
+        if (out.isPaused || resting != null) {
           missed = true;
         } else {
-          out.add(null);
+          give();
         }
       }),
       onResume: () {
-        if (!missed) return;
-        missed = false;
-        out.add(null);
+        final wait = rest();
+        if (wait == Duration.zero) {
+          if (missed) give();
+          return;
+        }
+        resting = Timer(wait, endRest);
+        _endRests.add(endRest);
       },
-      onCancel: () => source?.cancel(),
+      onCancel: () {
+        resting?.cancel();
+        _endRests.remove(endRest);
+        return source?.cancel();
+      },
     );
     return out.stream;
   }
@@ -483,9 +558,13 @@ class LibraryStore {
   }
 
   Future<void> forgetFiles(int rootId, Iterable<String> relPaths) async {
+    // In parts: SQLite takes no more than 32766 values in one statement.
+    const most = 5000;
     final list = relPaths.toList();
-    if (list.isEmpty) return;
-    await (db.delete(db.files)..where((f) => f.rootId.equals(rootId) & f.relPath.isIn(list))).go();
+    for (var i = 0; i < list.length; i += most) {
+      final part = list.skip(i).take(most);
+      await (db.delete(db.files)..where((f) => f.rootId.equals(rootId) & f.relPath.isIn(part))).go();
+    }
   }
 
   /// The book at [path] was deleted from disk: forgets that file, and when

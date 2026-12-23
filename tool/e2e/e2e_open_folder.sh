@@ -25,8 +25,8 @@ db="$PWD/$out/home/.local/share/org.snonux.comicredr/comicredr.sqlite"
 cp "$corpus"/golden-age/all-top-comics-6.cbz "$corpus"/golden-age/weird-comics-004.cbz "$comics/Golden Age/"
 cp "$corpus"/golden-age/mercy-for-millions.cbz "$comics/Golden Age/Old/"
 cp -r "$corpus/modern/pepper-carrot-e06" "$comics/Pepper&Carrot/"
-cp "$corpus/silver-age/space-war-002.cbz" "$elsewhere/Silver/"
-cp "$corpus/silver-age/reptisaurus-v2-005.cbz" "$elsewhere/"
+cp "$corpus/pre-code/this-magazine-is-haunted-008.cbz" "$elsewhere/Silver/"
+cp "$corpus/pre-code/strange-suspense-stories-005.cbz" "$elsewhere/"
 # Image-folder comics beside a cover.jpg, as a download or a media tool
 # leaves them.
 pc="$PWD/$out/Pepper Episodes"

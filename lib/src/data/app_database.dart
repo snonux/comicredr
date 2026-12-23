@@ -169,6 +169,7 @@ class Overrides extends Table {
 /// members, so it exists while it has one. Removal keeps the row, like a
 /// removed bookmark, so an older sidecar cannot put the book back (M8).
 @DataClassName('CollectionBook')
+@TableIndex(name: 'collection_books_content_key', columns: {#contentKey})
 class CollectionBooks extends Table {
   TextColumn get name => text()();
   TextColumn get contentKey => text()();
@@ -286,7 +287,7 @@ class AppDatabase extends _$AppDatabase {
   static void _waitForLocks(CommonDatabase db) => db.execute('PRAGMA busy_timeout = 5000');
 
   @override
-  int get schemaVersion => 15;
+  int get schemaVersion => 16;
 
   /// What the detector found about a book: redone by a reset of its panels.
   List<TableInfo<Table, Object?>> get detectionTables => [analysedPages, panels];
@@ -411,6 +412,13 @@ class AppDatabase extends _$AppDatabase {
         }
         await m.alterTable(TableMigration(books));
         await customStatement('DROP TABLE IF EXISTS series');
+      }
+      if (from < 16) {
+        // Reading the library asks for each book's collections: without the
+        // index every book read the whole table, a second at 5,000 comics.
+        await customStatement(
+          'CREATE INDEX IF NOT EXISTS collection_books_content_key ON collection_books (content_key)',
+        );
       }
     },
   );

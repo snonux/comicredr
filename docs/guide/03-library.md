@@ -690,6 +690,10 @@ the Folders tab, mark them with `Shift` and the arrows, press `gm`, type
   Your comics are not touched, and the notice that says so has an
   **Undo** (`u`): the folder is in the library again and its comics are
   found as before, with their positions, bookmarks and collections.
+- When a library folder cannot be read, because its drive is not plugged
+  in or the NAS is off, its comics stay in the library with their
+  places, and the count at the bottom (`g!`) names the folder. They open
+  again once it is back.
 - Comics kept elsewhere, on a NAS or another disk, can be linked in: a
   link (a symlink, made in your file manager or with `ln -s`) to a comic
   or to a folder of comics inside a library folder is listed like the

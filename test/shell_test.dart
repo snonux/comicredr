@@ -577,6 +577,20 @@ void main() {
     await upgraded.close();
   });
 
+  test('an index from before collections were looked up by comic gains that lookup', () async {
+    final file = File('${tmp.path}/index.sqlite');
+    final old = AppDatabase(NativeDatabase(file));
+    await old.customStatement('DROP INDEX collection_books_content_key');
+    await old.customStatement('PRAGMA user_version = 15');
+    await old.close();
+    final upgraded = AppDatabase(NativeDatabase(file));
+    final plan = await upgraded
+        .customSelect("EXPLAIN QUERY PLAN SELECT * FROM collection_books WHERE content_key = 'k'")
+        .get();
+    expect(plan.map((r) => r.read<String>('detail')).join(), contains('collection_books_content_key'));
+    await upgraded.close();
+  });
+
   test('an M8 index keeps its panels and gains frame outlines', () async {
     final file = File('${tmp.path}/index.sqlite');
     final old = AppDatabase(NativeDatabase(file));

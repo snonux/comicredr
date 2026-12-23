@@ -161,6 +161,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    ref.read(readerProvider.notifier).hasView = true;
     // Flush the reading position when the app is backgrounded or closed.
     _lifecycle = AppLifecycleListener(
       onHide: () => ref.read(readerProvider.notifier).pauseSitting(),
@@ -588,9 +589,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ),
   ];
 
-  /// Makes everything an import changed show at once: the reader's and
-  /// the library's settings, the touch preset, the keymap, the sidecars of
-  /// the comics it named, and the library's folders.
   /// `g+` `g-`: smooth scrolling a notch faster or slower, said in the
   /// reader's status line or, in the library, a short notice.
   Future<void> _changeScrollSpeed(int by) async {
@@ -620,6 +618,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
+  /// Makes everything an import changed show at once: the reader's and
+  /// the library's settings, the touch preset, the keymap, the sidecars of
+  /// the comics it named, and the library's folders.
   Future<void> _takeUpImport(SettingsImport done) async {
     if (done.keysWritten) ref.read(reloadedKeymapProvider.notifier).set(await loadKeymap());
     await ref.read(readerProvider.notifier).reloadSettings();

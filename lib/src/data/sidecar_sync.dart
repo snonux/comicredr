@@ -204,9 +204,6 @@ class SidecarSync {
     final newest = others.firstOrNull;
     final adopt = mine == null ? newest : null;
 
-    // A sidecar that brings nothing new, as when a comic is opened again
-    // on the device that wrote it, writes nothing: rewriting the same rows
-    // took some 50 ms of opening it, and woke everything watching them.
     // A sidecar that brings nothing new, as when a comic opens again on the
     // device that wrote it, writes nothing: rewriting the same rows took
     // some 50 ms of opening it, and woke everything watching them.

@@ -59,20 +59,32 @@ GateResult confidenceGate(
   return GateResult(reasons, coverage);
 }
 
-/// Union area of the frames, rasterised on a [grid] x [grid] lattice.
+/// Union area of the frames, rasterised on a [grid] x [grid] lattice. Opening
+/// a comic asks for it for every page detected before, on the UI isolate, so
+/// it takes each row's points a frame at a time, not a point at a time.
 double _coverage(List<Panel> frames, int grid) {
   if (frames.isEmpty) return 0;
+  final across = [...frames]..sort((a, b) => a.x.compareTo(b.x));
+  // The first point at or past [v] along an axis.
+  int from(double v) {
+    var i = (v * grid - 0.5).ceil().clamp(0, grid);
+    while (i > 0 && (i - 0.5) / grid >= v) {
+      i--;
+    }
+    while (i < grid && (i + 0.5) / grid < v) {
+      i++;
+    }
+    return i;
+  }
+
+  final spans = [for (final p in across) (from(p.x), from(p.right), from(p.y), from(p.bottom))];
   var hits = 0;
   for (var gy = 0; gy < grid; gy++) {
-    final y = (gy + 0.5) / grid;
-    for (var gx = 0; gx < grid; gx++) {
-      final x = (gx + 0.5) / grid;
-      for (final p in frames) {
-        if (x >= p.x && x < p.right && y >= p.y && y < p.bottom) {
-          hits++;
-          break;
-        }
-      }
+    var reached = 0;
+    for (final (x0, x1, y0, y1) in spans) {
+      if (gy < y0 || gy >= y1 || x1 <= reached) continue;
+      hits += x1 - (x0 > reached ? x0 : reached);
+      reached = x1;
     }
   }
   return hits / (grid * grid);

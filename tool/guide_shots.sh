@@ -64,8 +64,8 @@ if [[ ! -d "$comics" ]]; then
   shelf "Golden age" "Mercy for Millions" golden-age/mercy-for-millions.cbz "Mercy for Millions (1945).cbz"
   shelf "Golden age" "Weird Comics" golden-age/weird-comics-004.cbz "Weird Comics 4 (1940).cbz"
   shelf "Golden age" "First Love Illustrated" golden-age-pdf/first-love-illustrated-078.pdf "First Love Illustrated 78 (1957).pdf"
-  shelf "Silver age" "Space War" silver-age/space-war-002.cbz "Space War 2 (1959).cbz"
-  shelf "Silver age" "Reptisaurus" silver-age/reptisaurus-v2-005.cbz "Reptisaurus 5 (1962).cbz"
+  shelf "Strange tales" "This Magazine Is Haunted" pre-code/this-magazine-is-haunted-008.cbz "This Magazine Is Haunted 8 (1952).cbz"
+  shelf "Strange tales" "Strange Suspense Stories" pre-code/strange-suspense-stories-005.cbz "Strange Suspense Stories 5 (1953).cbz"
   ep="$comics/Pepper&Carrot/Episode 6 - The Potion Contest"
   mkdir -p "$ep"
   for i in 01 02 03 04 05 06 07 08 09; do
@@ -252,7 +252,7 @@ guided)
   rec balloons 16; key b; sleep 2; for _ in 1 2 3 4 5 6 7 8; do KS=1.5 key l; done; gif balloons
   key l; sleep 1.5; still balloon
   key b; key v
-  open "reptisaurus"
+  open "suspense"
   page 2; key v; sleep 2
   for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
     KS=0.8 key l
@@ -330,7 +330,7 @@ dialogs)
   key e; sleep 1.5; still edit; key Escape
   key asterisk; sleep 1; key g f; sleep 1.5; still favourites
   key Escape; key Escape; tab Books
-  key slash; xdotool key ctrl+a; typ "space war"; key Return
+  key slash; xdotool key ctrl+a; typ "haunted"; key Return
   key asterisk; key Escape; clear_search
   key slash; xdotool key ctrl+a; typ "all top"; key Return
   key g d; sleep 1; still delete; key Escape
@@ -374,7 +374,7 @@ marks)
   key Escape; key Escape; tab Books; key Home
   key shift+Right; key shift+Right; park; still marks
   # gm: the folder picker, narrowed by typing.
-  key g m; sleep 1; typ "silver"; park; still move
+  key g m; sleep 1; typ "strange"; park; still move
   key Escape; key Escape; key Escape; key Escape
   ;;
 

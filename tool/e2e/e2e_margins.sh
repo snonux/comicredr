@@ -30,7 +30,7 @@ sys.path.insert(0, "detector")
 from evaluate import add_margin
 
 pages = [  # page, margin colour (None: its own paper)
-    ("silver-age/space-war-002_cbz__p009.jpg", None),
+    ("golden-age-grid/strange-suspense-stories-005_cbz__p004.jpg", None),
     ("golden-age-grid/all-top-comics-6_cbz__p005.jpg", None),
     ("modern-painted/pepper-carrot-e35__p000.jpg", "30,30,30"),
     ("golden-age-grid/mercy-for-millions_cbz__p002.jpg", False),  # as scanned

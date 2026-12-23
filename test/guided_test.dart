@@ -324,6 +324,26 @@ void main() {
     await drag(const Offset(0, -200), 150);
     expect((s().page, s().panelIndex), (0, 1));
     expect(pan().dy, closeTo(before.dy - 200, 30));
+    // Dragged on and on, some of the page stays on screen.
+    for (var i = 0; i < 12; i++) {
+      await drag(const Offset(390, 290), 150);
+    }
+    expect((s().page, s().panelIndex), (0, 1));
+    final page = tester.getRect(find.byWidgetPredicate((w) => w is CustomPaint && w.painter is PagePainter));
+    expect(page.left, lessThan(r.right - 20), reason: 'the page cannot be dragged off the screen');
+    expect(page.top, lessThan(r.bottom - 20));
+    await key(tester, LogicalKeyboardKey.keyZ);
+    await key(tester, LogicalKeyboardKey.keyZ);
+    // A flick at 1200 px/s, felt every 25 ms, that lifts where it last was.
+    final g = await tester.startGesture(r.center, kind: PointerDeviceKind.touch);
+    for (var i = 1; i <= 5; i++) {
+      await g.moveBy(const Offset(30, 0), timeStamp: Duration(milliseconds: 25 * i));
+    }
+    await g.up(timeStamp: const Duration(milliseconds: 145));
+    await settle(tester);
+    expect((s().page, s().panelIndex), (0, 0), reason: 'lifting the finger is not slowing it down');
+    await key(tester, LogicalKeyboardKey.keyL);
+    expect((s().page, s().panelIndex), (0, 1));
     // A flick still steps, and the camera frames the next panel.
     await drag(const Offset(-300, 0), 20);
     expect((s().page, s().panelIndex), (0, 2));

@@ -1870,7 +1870,7 @@ tool/e2e/e2e_formats.sh           # CBT and EPUB: real files from test/manifests
 (cd packages/comic_formats && dart run tool/inspect_book.dart book.epub)  # what the format layer makes of a book, or why it refuses it
 tool/e2e/e2e_bookmarks.sh book.cbz  # mm on and off, a guided panel bookmark, } {, the M list with a note, the library's Bookmarks tab, the sidecar, a fresh install, phone layout
 tool/e2e/e2e_images.sh            # one-page PNG/JPEG/WebP comics: library, guided view, sidecars, ], the launcher's Open With without taking the image default
-tool/e2e/e2e_pause_whole.sh book.cbz [page]  # a page shown whole is wine red on arrival, a quick step zooms and holds once, a step after 2 s (then 5 s, set in the index) turns at once; keys and touches, both ways, a count, W across a restart (reptisaurus-v2-005 page 3)
+tool/e2e/e2e_pause_whole.sh book.cbz [page]  # a page shown whole is wine red on arrival, a quick step zooms and holds once, a step after 2 s (then 5 s, set in the index) turns at once; keys and touches, both ways, a count, W across a restart (strange-suspense-stories-005 page 3)
 tool/e2e/e2e_fullscreen.sh        # f and F11 under Openbox in Xvfb, plain and posing as GNOME Shell (header bar): window state, only the page, pointer, bottom edge, page grid held and selection kept across both toggles, Esc, restart; makes its own book
 tool/e2e/e2e_continue.sh         # C and the library's Continue button (tapped): the last comic's page after a restart, back and forth between two, guided view kept, a moved comic found, a deleted one skipped; makes its own books
 tool/e2e/e2e_fit_width.sh        # touch alone in fullscreen: a swipe down fits the width, a drag aslant scrolls only down, a swipe sideways turns to a page that starts at its top, a swipe down at the top gives the whole page, a pinch frees sideways moves; reads the view from the index with sqlite3; makes its own book
@@ -1891,7 +1891,7 @@ tool/e2e/e2e_search_key.sh        # / on the Folders tab: search, a click into a
 tool/e2e/e2e_rotate.sh            # > < 2> gr on a made book of coloured panels: the page turned, guided view across pages, zoom and j, a restart (index and sidecar), another book upright
 tool/e2e/e2e_llm_panels.sh        # tool/llm_panels.py library, pages, check and import into the sidecar the app wrote: library and pages see what is done, guided view follows the imported order (a panel grown into its neighbour, which the detector's gate would refuse, included), a page given none is whole, rows and the run's record kept across the app's own sidecar writes and a restart, details (I) show it, X Redo panels drops both; balloon mode reads the big panel and its balloon before the inset and its balloon, forwards and backwards; makes its own book
 tool/e2e/e2e_page_jumps.sh        # gg Home, G ge End, G12 ended by Enter, a pause or the next key, Esc dropping it, G99 past the end; the ? help searched for first and last page; reads the page from the index with sqlite3; makes its own book
-tool/e2e/e2e_regions.sh book.cbz [page]  # H1 H2, B1-B3, L1-L4, Q1-Q4 and 11/00/21-54 on a page shown whole, in guided view and out: each part framed (tool/e2e/region_check.py), stepped, held, Esc; then by touch alone, the parts picker (two-finger tap, a part, edge taps, Stop parts); reptisaurus-v2-005 page 3
+tool/e2e/e2e_regions.sh book.cbz [page]  # H1 H2, B1-B3, L1-L4, Q1-Q4 and 11/00/21-54 on a page shown whole, in guided view and out: each part framed (tool/e2e/region_check.py), stepped, held, Esc; then by touch alone, the parts picker (two-finger tap, a part, edge taps, Stop parts); strange-suspense-stories-005 page 3
 tool/e2e/e2e_symlinks.sh          # a library folder of links: a linked CBZ, folder of CBZs (with a loop), folder book and a dangling link; the watcher through a link, a sidecar beside the link, gd deletes only the link; makes its own books
 tool/e2e/e2e_settings_backup.sh   # Settings → Export settings via the GTK save dialog with every setting changed (keys, the dialog, the index), keys.toml, folders, a position, bookmarks, a favourite, an edit, history; HOME wiped; Import via the open dialog: all back and live (fullscreen, scan, a keys.toml key), a restart, refused files, another device's file that must not touch the folders or sidecar place; checks the index with sqlite3; makes its own books
 tool/e2e/e2e_s3_settings.sh      # Settings → S3 sync against GARAGE_TEST_* (tool/garage_local.sh): wrong key, server off, test and save, a restart, the secret only in its 0600 file, a settings export without it, turned off
@@ -1953,6 +1953,33 @@ comics) found and fixed:
 - Every guided-view step rebuilt the whole library under the reader.
   HomeScreen keeps the offstage library widget (`_libraryUnder`) while
   nothing it shows changed: build p90 while reading 9.3 to 2.5 ms (CBZ).
+
+The audit of 2026-12-23 (same machine and method; list work timed on
+5,000 made comics, debug mode) found and fixed:
+
+- `ReaderNotifier.open` asked the index one question after another, each
+  crossing isolates; now all at once (`open: place, panels, marks and
+  settings`). Detection started before the first page was shown and
+  decoded the same page (a PDF through the one PDFium isolate); it now
+  waits for `pageShown`, which the view calls, at most 3 s, and only when
+  there is a view (`hasView`). First page after `open`: CBZ 65 to 40 ms,
+  PDF 299 to 171 ms to have the book ready.
+- Library lists: `naturalCompare` lowercased both whole paths per
+  comparison; search lowercased every book's fields per letter typed;
+  `collectionGroups` parsed every name each time; the reading query had
+  no index on `collection_books.content_key` (schema 16). Books with
+  collections 1,102 to 121 ms, sort 43 to 19, search 16 to 4, groups 205
+  to 35.
+- The scan checked each cover with `existsSync` on the UI isolate; the
+  covers folder is now listed once on another. While a scan writes, the
+  library is read again only after a rest of four times what the reading
+  took, at most a second (`LibraryStore.whileScanning`).
+- A guided glide rebuilt the whole reader each frame for the dimming; the
+  hole is now a `ValueNotifier` under a `RepaintBoundary`. The next
+  panel's sharp tile is decoded ahead (`_warmNextTile`).
+
+Tried and left: SQLite's write-ahead log (first scan with 4 ms added to
+every `fsync`: 18.9 s without, 19.2 with).
 
 Left as they are: moving the selection over covers rebuilds the visible
 tiles (build p90 about 7 ms, under a frame); detection itself (about

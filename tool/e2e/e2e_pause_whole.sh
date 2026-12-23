@@ -12,7 +12,7 @@
 #   tool/e2e/e2e_pause_whole.sh book.cbz [page]   # page: 1-based, default 3
 #
 # The page must be shown whole in guided view and the next one must have
-# panels: in reptisaurus-v2-005.cbz from the corpus, page 3 is a splash and
+# panels: in strange-suspense-stories-005.cbz from the corpus, page 3 is a splash and
 # page 4 has panels. The build has the detector built in; COMICREDR_MODEL=
 # file.onnx tries another. Checks work like e2e_whole_page.sh: shots against
 # reference shots of both pages taken in single-page mode.
@@ -65,9 +65,11 @@ shot() { import -window root "$out/$1.png"; }
 # Touch in the Flutter view's logical pixels, as in e2e_linux.sh.
 touch() { echo "$@" >>"$touches"; sleep 0.016; }
 tap() { touch down 0 "$1" "$2"; touch up 0 "$1" "$2"; sleep "$step"; }
+# A flick in 8 moves, about 0.2 s as a finger makes it: guided view takes a
+# slower drag for moving the page about.
 swipe() {
   touch down 0 "$1" "$2"
-  for i in $(seq 1 20); do touch move 0 $(( $1 + ($3 - $1) * i / 20 )) "$2"; done
+  for i in $(seq 1 8); do touch move 0 $(( $1 + ($3 - $1) * i / 8 )) "$2"; done
   touch up 0 "$3" "$2"
   sleep "$step"
 }

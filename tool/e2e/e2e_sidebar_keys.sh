@@ -117,7 +117,7 @@ key Tab g Tab c
 shot no-prefix-dialog
 # A leaked g would make gc open the collection question.
 if tesseract "$out/no-prefix-dialog.png" stdout 2>/dev/null \
-    | rg -qi 'Add to a collection'; then
+    | rg -qi 'Add .+ to a collection'; then
   echo 'FAIL sidebar prefix escaped into content' >&2
   exit 1
 fi

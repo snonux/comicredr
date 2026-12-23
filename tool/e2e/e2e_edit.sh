@@ -9,7 +9,8 @@
 #
 #   tool/e2e/e2e_edit.sh a.cbz [more books]
 #
-# The first book is the one edited. E2E_SKIP_BUILD=1 reuses the release
+# The first book is the one edited, and must be the first of them by name:
+# the first cover on the Books tab. E2E_SKIP_BUILD=1 reuses the release
 # build. Needs: Xvfb, xdotool, ImageMagick, sqlite3, a C compiler, X11
 # headers. Output: build/e2e-edit/*.png.
 set -euo pipefail

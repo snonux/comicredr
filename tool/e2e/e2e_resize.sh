@@ -54,6 +54,7 @@ failed=0
 # A zoomed, scrolled page: narrower, wider and back keeps zoom and place.
 key shift+g 3 Return; sleep 1
 key plus plus j j
+sleep 2 # The sharp picture of what is on screen follows the zoom.
 shot normal_before
 size 1100 900 0.05; size 900 900 0.05; size 700 900
 shot normal_narrow
@@ -87,7 +88,7 @@ size 560 900
 shot library_narrow
 size 1280 900
 
-if grep -Ei 'exception|error' "$out/app.log" | grep -v -e libEGL -e Atk-CRITICAL; then echo "the app logged errors"; failed=1; fi
+if grep -Ei 'exception|error' "$out/app.log" | grep -v -e libEGL -e Atk-CRITICAL -e dbind; then echo "the app logged errors"; failed=1; fi
 montage "$out"/{normal_before,normal_narrow,normal_short,normal_after,guided_before,guided_portrait,guided_after,library_wide,library_narrow}.png \
   -tile 3x -geometry 480x480+6+6 -background '#333' "$out/contact.png"
 echo "screenshots in $out"

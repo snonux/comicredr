@@ -135,8 +135,9 @@ Future<bool> resetBooks(BuildContext context, WidgetRef ref, List<LibraryBook> b
     [
       scope == ResetScope.everything
           ? '${comicsCount(done)} start from scratch'
-          : "${comicsCount(done)}' panels will be found again",
-      if (stuck > 0) "the files beside ${comicsCount(stuck)} can't be changed, so it may come back",
+          : "the panels of ${comicsCount(done)} will be found again",
+      if (stuck > 0)
+        "the ${stuck == 1 ? 'file' : 'files'} beside ${comicsCount(stuck)} can't be changed, so it may come back",
       if (failed.isNotEmpty) 'could not reset ${failed.first}',
     ].join('; '),
     mustRead: stuck > 0 || failed.isNotEmpty,

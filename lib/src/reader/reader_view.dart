@@ -76,12 +76,15 @@ class ReaderViewState extends ConsumerState<ReaderView> with TickerProviderState
   Matrix4Tween? _cameraTween;
   RectTween? _focusTween;
 
-  /// The dimming hole in page coordinates (0..1), or null for no dimming.
-  Rect? _focus;
+  /// The dimming hole in page coordinates (0..1), or null for no dimming,
+  /// and its real shape when the frame is not a rectangle, as points
+  /// relative to it (0..1 across it), so it glides with the hole. Its own
+  /// listenable, so a glide redraws the dimming and not the whole view at
+  /// every frame.
+  final _dim = ValueNotifier<({Rect? hole, List<Offset>? shape})>((hole: null, shape: null));
 
-  /// The hole's real shape when the frame is not a rectangle, as points
-  /// relative to [_focus] (0..1 across it), so it glides with the hole.
-  List<Offset>? _holeShape;
+  Rect? get _focus => _dim.value.hole;
+  set _focus(Rect? hole) => _dim.value = (hole: hole, shape: _dim.value.shape);
 
   /// Whether a pan by hand widened the hole ([_lightSeen]) since the camera
   /// last aimed.
@@ -188,6 +191,7 @@ class ReaderViewState extends ConsumerState<ReaderView> with TickerProviderState
     _disposeImages(_images);
     _cache?.dispose();
     _camera.dispose();
+    _dim.dispose();
     _glide.dispose();
     _pulse.dispose();
     _transform.dispose();
@@ -304,9 +308,11 @@ class ReaderViewState extends ConsumerState<ReaderView> with TickerProviderState
           }
         });
         _disposeImages(old);
-        if (timingOn) {
-          WidgetsBinding.instance.addPostFrameCallback((_) => timing('page: ${unit.first + 1} shown', clock));
-        }
+        final notifier = ref.read(readerProvider.notifier);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          timing('page: ${unit.first + 1} shown', clock);
+          notifier.pageShown();
+        });
         // The view stayed put, so its sharp tiles come back for the new pages.
         if (samePages) _scheduleTiles();
         // Warm the next two units and the previous one.
@@ -327,7 +333,9 @@ class ReaderViewState extends ConsumerState<ReaderView> with TickerProviderState
       },
       onError: (Object e) {
         if (e is PageCacheClosed || !mounted || request != _request) return;
-        ref.read(readerProvider.notifier).notice('Could not decode page ${unit.first + 1}: $e');
+        ref.read(readerProvider.notifier)
+          ..notice('Could not decode page ${unit.first + 1}: $e')
+          ..pageShown();
       },
     );
   }
@@ -572,19 +580,7 @@ class ReaderViewState extends ConsumerState<ReaderView> with TickerProviderState
         );
       }
     } else if (s.focus case final f?) {
-      // Panels are found on the whole page; the page on screen may be trimmed.
-      focus = Rect.fromLTWH(
-        (f.x - trim.left) / trim.width,
-        (f.y - trim.top) / trim.height,
-        f.w / trim.width,
-        f.h / trim.height,
-      );
-      rect = Rect.fromLTWH(
-        origin.dx + focus.left * _content.width,
-        origin.dy + focus.top * _content.height,
-        focus.width * _content.width,
-        focus.height * _content.height,
-      );
+      (:focus, :rect) = _panelRects(f, trim, origin);
       outline = s.focusOutline;
     }
     final key = (guided: s.guided, page: s.page, focus: focus, viewport: _viewport, content: _content, trim: trim);
@@ -613,14 +609,10 @@ class ReaderViewState extends ConsumerState<ReaderView> with TickerProviderState
         !MediaQuery.disableAnimationsOf(context);
     _cameraKey = key;
     _panned = false;
-    final target = rect == null ? _home() : Matrix4.identity();
+    final target = rect == null ? _home() : _cameraAt(rect);
     Rect? hole;
     List<Offset>? shape;
     if (rect != null && focus != null) {
-      final cam = cameraOn(rect, _viewport);
-      target
-        ..setTranslationRaw(cam.offset.dx, cam.offset.dy, 0)
-        ..scaleByDouble(cam.scale, cam.scale, 1, 1);
       hole = focus;
       // The outline goes into the trimmed page's coordinates too.
       shape = holeShape(hole, switch (outline) {
@@ -641,15 +633,12 @@ class ReaderViewState extends ConsumerState<ReaderView> with TickerProviderState
           begin: _focus ?? const Rect.fromLTWH(0, 0, 1, 1),
           end: hole ?? const Rect.fromLTWH(0, 0, 1, 1),
         );
-        _holeShape = shape;
+        _dim.value = (hole: _focus, shape: shape);
         _camera.forward(from: 0);
       } else {
         _camera.stop();
         _transform.value = target;
-        setState(() {
-          _focus = hole;
-          _holeShape = shape;
-        });
+        _dim.value = (hole: hole, shape: shape);
       }
     });
   }
@@ -658,10 +647,8 @@ class ReaderViewState extends ConsumerState<ReaderView> with TickerProviderState
     final t = Curves.easeInOut.transform(_camera.value);
     _transform.value = _cameraTween!.lerp(t);
     final hole = _focusTween!.lerp(t);
-    setState(() {
-      // A hole the size of the page means the camera is heading home.
-      _focus = _camera.isCompleted && hole == const Rect.fromLTWH(0, 0, 1, 1) ? null : hole;
-    });
+    // A hole the size of the page means the camera is heading home.
+    _focus = _camera.isCompleted && hole == const Rect.fromLTWH(0, 0, 1, 1) ? null : hole;
   }
 
   double get _scale => _transform.value.getMaxScaleOnAxis();
@@ -837,7 +824,7 @@ class ReaderViewState extends ConsumerState<ReaderView> with TickerProviderState
 
   void _moveBy(Offset move) {
     final m = Matrix4.translationValues(move.dx, move.dy, 0)..multiply(_transform.value);
-    _transform.value = _clamped(m);
+    _transform.value = _inSight(_clamped(m));
     _lightSeen();
   }
 
@@ -864,11 +851,8 @@ class ReaderViewState extends ConsumerState<ReaderView> with TickerProviderState
     if (hole == focus) return;
     final all = hole.left <= 0 && hole.top <= 0 && hole.right >= 1 && hole.bottom >= 1;
     _panned = true;
-    setState(() {
-      _focus = all ? null : hole;
-      // A traced outline is the panel's; the wider hole is a plain rectangle.
-      _holeShape = null;
-    });
+    // A traced outline is the panel's; the wider hole is a plain rectangle.
+    _dim.value = (hole: all ? null : hole, shape: null);
     _scheduleTiles();
   }
 
@@ -884,6 +868,24 @@ class ReaderViewState extends ConsumerState<ReaderView> with TickerProviderState
     return Matrix4.diagonal3Values(s, s, 1)..setTranslationRaw(tx, ty, 0);
   }
 
+  /// Keeps a quarter of the page on screen (of the screen, where the page
+  /// is bigger) as a hand moves it in guided view, which has no edges to
+  /// stop at: a drag or two could leave nothing but black.
+  Matrix4 _inSight(Matrix4 m) {
+    if (_content.isEmpty || _viewport.isEmpty) return m;
+    final s = m.getMaxScaleOnAxis();
+    final origin = _origin(ref.read(readerProvider).guided);
+    final t = m.getTranslation();
+    double kept(double t, double origin, double content, double viewport) {
+      final least = math.min(content * s, viewport) / 4;
+      return t.clamp(least - (origin + content) * s, viewport - least - origin * s).toDouble();
+    }
+
+    final x = kept(t.x, origin.dx, _content.width, _viewport.width);
+    final y = kept(t.y, origin.dy, _content.height, _viewport.height);
+    return x == t.x && y == t.y ? m : (Matrix4.diagonal3Values(s, s, 1)..setTranslationRaw(x, y, 0));
+  }
+
   /// Asks for tiles once the view has been still for a moment, so a pinch
   /// or a camera glide decodes once, where it stops.
   void _scheduleTiles() {
@@ -894,12 +896,12 @@ class ReaderViewState extends ConsumerState<ReaderView> with TickerProviderState
   }
 
   /// Where each shown page sits in the zoomable child, in display order.
-  List<({int page, Rect rect, ui.Image image, Trim trim})> _pageRects(ReaderState s) {
+  List<_ShownPage> _pageRects(ReaderState s) {
     final origin = _origin(s.guided);
     final top = origin.dy;
     var x = origin.dx;
     final h = _content.height;
-    final out = <({int page, Rect rect, ui.Image image, Trim trim})>[];
+    final out = <_ShownPage>[];
     final order = [for (var k = 0; k < _images.length && k < _shownUnit.length; k++) k];
     for (final k in s.rightToLeft ? order.reversed : order) {
       final image = _images[k], trim = _trimOf(s, k);
@@ -920,57 +922,20 @@ class ReaderViewState extends ConsumerState<ReaderView> with TickerProviderState
     if (cache == null || _images.isEmpty || _viewport == Size.zero || _content.isEmpty) return;
     final s = ref.read(readerProvider);
     final m = at ?? _transform.value;
-    final scale = m.getMaxScaleOnAxis();
-    final t = m.getTranslation();
-    final dpr = MediaQuery.devicePixelRatioOf(context);
-    // The screen, in the child's coordinates.
-    final seen = Rect.fromLTWH(-t.x / scale, -t.y / scale, _viewport.width / scale, _viewport.height / scale);
-    var margin = Rect.fromLTRB(
-      seen.left - seen.width * 0.1,
-      seen.top - seen.height * 0.1,
-      seen.right + seen.width * 0.1,
-      seen.bottom + seen.height * 0.1,
-    );
+    final focus = s.guided ? (_panned ? _focus : _cameraKey?.focus) : null;
     final keep = <int, Tile>{};
-    final wanted = <({int page, int fullWidth, PageRegion region})>[];
+    final wanted = <_TileWish>[];
     for (final p in _pageRects(s)) {
-      if ((_panned ? _focus : _cameraKey?.focus) case final f? when s.guided) {
-        // The panel, and a sliver around it for its border.
-        final panel = Rect.fromLTWH(
-          p.rect.left + f.left * p.rect.width,
-          p.rect.top + f.top * p.rect.height,
-          f.width * p.rect.width,
-          f.height * p.rect.height,
-        ).inflate(p.rect.shortestSide * 0.02);
-        margin = margin.intersect(panel);
-      }
-      final visible = seen.intersect(margin).intersect(p.rect);
-      if (visible.width <= 0 || visible.height <= 0) continue;
-      // Pixels across the whole page, as the screen shows it now, but no
-      // more than a stored image has, or twice that enlarged by clean-up.
-      final fullWidth = math.min(
-        p.rect.width * scale * dpr / p.trim.width,
-        (cache.storedWidth(p.page) ?? double.infinity) * (s.cleanUp ? PageCache.maxUpscale : 1),
-      );
-      if (fullWidth <= p.image.width * 1.2) continue;
-      PageRegion toPage(Rect r) => (
-        left: p.trim.left + (r.left - p.rect.left) / p.rect.width * p.trim.width,
-        top: p.trim.top + (r.top - p.rect.top) / p.rect.height * p.trim.height,
-        width: r.width / p.rect.width * p.trim.width,
-        height: r.height / p.rect.height * p.trim.height,
-      );
+      final wish = _wishFor(p, m, focus, cache, s);
+      if (wish == null) continue;
       final have = _tiles[p.page];
       if (have != null &&
-          _covers(have.region, toPage(visible)) &&
-          have.image.width / have.region.width >= fullWidth * 0.85) {
+          _covers(have.region, wish.visible) &&
+          have.image.width / have.region.width >= wish.fullWidth * 0.85) {
         keep[p.page] = have;
         continue;
       }
-      wanted.add((
-        page: p.page,
-        fullWidth: math.min(fullWidth.ceil(), 1 << 14),
-        region: toPage(margin.intersect(p.rect)),
-      ));
+      wanted.add(wish);
       if (have != null) keep[p.page] = have; // Blurry beats nothing until the new one lands.
     }
     for (final e in _tiles.entries) {
@@ -979,9 +944,10 @@ class ReaderViewState extends ConsumerState<ReaderView> with TickerProviderState
     if (_tiles.length != keep.length) setState(() => _tiles = keep);
     _tiles = keep;
     final generation = ++_tileGeneration;
+    if (wanted.isEmpty) _warmNextTile(cache, s);
     for (final w in wanted) {
       cache
-          .tile(w.page, w.fullWidth, w.region, sharpen: s.cleanUp)
+          .tile(w.page, w.fullWidth.ceil(), w.region, sharpen: s.cleanUp)
           .then(
             (tile) {
               if (!mounted ||
@@ -994,12 +960,106 @@ class ReaderViewState extends ConsumerState<ReaderView> with TickerProviderState
               final old = _tiles[w.page];
               setState(() => _tiles = {..._tiles, w.page: tile});
               old?.image.dispose();
+              _warmNextTile(cache, ref.read(readerProvider));
             },
             onError: (Object e) {
               if (e is! PageCacheClosed) debugPrint('Could not decode a sharp tile of page ${w.page + 1}: $e');
             },
           );
     }
+  }
+
+  /// The tile that makes the shown page [p] sharp with the view at [m], in
+  /// guided view on the panel [focus] only; null when the view shows none
+  /// of the page, or no more than its decoded pixels hold already.
+  _TileWish? _wishFor(_ShownPage p, Matrix4 m, Rect? focus, PageCache cache, ReaderState s) {
+    final scale = m.getMaxScaleOnAxis();
+    final t = m.getTranslation();
+    // The screen, in the child's coordinates.
+    final seen = Rect.fromLTWH(-t.x / scale, -t.y / scale, _viewport.width / scale, _viewport.height / scale);
+    var margin = Rect.fromLTRB(
+      seen.left - seen.width * 0.1,
+      seen.top - seen.height * 0.1,
+      seen.right + seen.width * 0.1,
+      seen.bottom + seen.height * 0.1,
+    );
+    if (focus != null) {
+      // The panel, and a sliver around it for its border.
+      final panel = Rect.fromLTWH(
+        p.rect.left + focus.left * p.rect.width,
+        p.rect.top + focus.top * p.rect.height,
+        focus.width * p.rect.width,
+        focus.height * p.rect.height,
+      ).inflate(p.rect.shortestSide * 0.02);
+      margin = margin.intersect(panel);
+    }
+    final visible = seen.intersect(margin).intersect(p.rect);
+    if (visible.width <= 0 || visible.height <= 0) return null;
+    // Pixels across the whole page, as the screen shows it now, but no
+    // more than a stored image has, or twice that enlarged by clean-up.
+    final fullWidth = math.min(
+      p.rect.width * scale * MediaQuery.devicePixelRatioOf(context) / p.trim.width,
+      (cache.storedWidth(p.page) ?? double.infinity) * (s.cleanUp ? PageCache.maxUpscale : 1),
+    );
+    if (fullWidth <= p.image.width * 1.2) return null;
+    PageRegion toPage(Rect r) => (
+      left: p.trim.left + (r.left - p.rect.left) / p.rect.width * p.trim.width,
+      top: p.trim.top + (r.top - p.rect.top) / p.rect.height * p.trim.height,
+      width: r.width / p.rect.width * p.trim.width,
+      height: r.height / p.rect.height * p.trim.height,
+    );
+    return (
+      page: p.page,
+      fullWidth: math.min(fullWidth, 1 << 14).toDouble(),
+      region: toPage(margin.intersect(p.rect)),
+      visible: toPage(visible),
+    );
+  }
+
+  /// In guided view, decodes the sharp tile of the panel after this one
+  /// ahead, now that this one's is up, so the next step glides to a sharp
+  /// panel rather than a blurred one: a tile takes a decode of the whole
+  /// page at its full size, some tenths of a second for a big scan on a
+  /// phone. Not in balloon mode, whose next step is mostly in this panel.
+  void _warmNextTile(PageCache cache, ReaderState s) {
+    if (!mounted || !s.guided || s.balloons || s.region != null || _panned || s.panel >= pageEnd) return;
+    final stops = s.stopsOn(s.page), next = s.panelIndex + 1;
+    if (next >= stops.length) return;
+    final (:focus, :rect) = _panelRects(stops[next], _trimOf(s, 0), _origin(true));
+    for (final p in _pageRects(s)) {
+      final wish = p.page == s.page ? _wishFor(p, _cameraAt(rect), focus, cache, s) : null;
+      if (wish != null) cache.prefetchTile(wish.page, wish.fullWidth.ceil(), wish.region, sharpen: s.cleanUp);
+    }
+  }
+
+  /// Where panel [f] is: [focus] as fractions of the page as it is shown,
+  /// [trim] cut off it, and [rect] in the child's coordinates, the page's
+  /// corner at [origin].
+  ({Rect focus, Rect rect}) _panelRects(Panel f, Trim trim, Offset origin) {
+    // Panels are found on the whole page; the page on screen may be trimmed.
+    final focus = Rect.fromLTWH(
+      (f.x - trim.left) / trim.width,
+      (f.y - trim.top) / trim.height,
+      f.w / trim.width,
+      f.h / trim.height,
+    );
+    return (
+      focus: focus,
+      rect: Rect.fromLTWH(
+        origin.dx + focus.left * _content.width,
+        origin.dy + focus.top * _content.height,
+        focus.width * _content.width,
+        focus.height * _content.height,
+      ),
+    );
+  }
+
+  /// The view with the camera on [rect].
+  Matrix4 _cameraAt(Rect rect) {
+    final cam = cameraOn(rect, _viewport);
+    return Matrix4.identity()
+      ..setTranslationRaw(cam.offset.dx, cam.offset.dy, 0)
+      ..scaleByDouble(cam.scale, cam.scale, 1, 1);
   }
 
   /// The sharp tiles drawn now, by page number, for tests.
@@ -1083,6 +1143,8 @@ class ReaderViewState extends ConsumerState<ReaderView> with TickerProviderState
     if (s.cue != _seenCue) {
       // Reduced motion: the status line's hint alone.
       if (_seenCue != null && s.cue > _seenCue! && !still) _pulse.forward(from: 0);
+      // Held whole, also where the swipe itself had dragged the page aside.
+      _cameraKey = null;
       _seenCue = s.cue;
     }
     final view = LayoutBuilder(
@@ -1144,16 +1206,21 @@ class ReaderViewState extends ConsumerState<ReaderView> with TickerProviderState
               ),
           ],
         );
-        if (_focus != null) {
-          pages = Stack(
+        pages = ValueListenableBuilder(
+          valueListenable: _dim,
+          // On its own layer, so the dimming can move without the page under
+          // it being drawn again.
+          child: RepaintBoundary(child: pages),
+          builder: (context, dim, page) => Stack(
             children: [
-              pages,
-              Positioned.fill(
-                child: CustomPaint(key: const Key('guided-dim'), painter: DimPainter(_focus!, _holeShape)),
-              ),
+              page!,
+              if (dim.hole case final hole?)
+                Positioned.fill(
+                  child: CustomPaint(key: const Key('guided-dim'), painter: DimPainter(hole, dim.shape)),
+                ),
             ],
-          );
-        }
+          ),
+        );
         pages = AnimatedBuilder(
           animation: _pulse,
           child: pages,
@@ -1178,6 +1245,7 @@ class ReaderViewState extends ConsumerState<ReaderView> with TickerProviderState
           interactionEndFrictionCoefficient: s.guided ? _noInertia : 0.0000135,
           // A drag lights what it brings on screen, as a key pan does.
           onInteractionUpdate: (d) {
+            if (s.guided) _transform.value = _inSight(_transform.value);
             if (d.pointerCount == 1) _lightSeen();
           },
           maxScale: 8,
@@ -1194,3 +1262,10 @@ class ReaderViewState extends ConsumerState<ReaderView> with TickerProviderState
     return RotatedBox(quarterTurns: s.rotation, child: view);
   }
 }
+
+/// A page on screen and where it sits in the zoomable child.
+typedef _ShownPage = ({int page, Rect rect, ui.Image image, Trim trim});
+
+/// A sharp tile to decode: [region] of [page] at the scale the whole page
+/// has [fullWidth] pixels across; [visible] is the part of it on screen.
+typedef _TileWish = ({int page, double fullWidth, PageRegion region, PageRegion visible});

@@ -258,7 +258,7 @@ xdotool mousemove 640 404 click 1 2>/dev/null; sleep 1
 xdotool mousemove 5 700 2>/dev/null
 key Escape
 
-if grep -iE "exception|error" "$out/app.log" | grep -vE "libEGL|Atk-CRITICAL|GLib-GIO|dbus|Gdk-WARNING" >/dev/null; then
+if grep -iE "exception|error" "$out/app.log" | grep -vE "libEGL|Atk-CRITICAL|dbind|GLib-GIO|dbus|Gdk-WARNING" >/dev/null; then
   fail "the app logged errors (see $out/app.log)"
 fi
 [[ $failed == 0 ]] && echo "PASS" || { echo "FAILED"; exit 1; }

@@ -175,7 +175,9 @@ for src in "$@"; do
   bookkey=$(q "$side" 'select content_key from meta limit 1')
   check "laptop has a progress row for this comic" test -n "$(spot laptop)"
   check "laptop's page, panel and mode are present" valid_spot "$(spot laptop)"
-  check "laptop read on from page 3" test "$(page_at laptop)" -gt 2
+  # To page 4, or to a panel of page 3 where it has several.
+  check "laptop read on from page 3 whole" \
+    test "$(q "$(index laptop)" "select page > 2 or (page = 2 and panel >= 0) from progress where content_key = '$bookkey'")" = 1
   check "laptop is in guided view" test "$(q "$(index laptop)" "select json_extract(view_json, '$.guided') from progress where content_key = '$bookkey'")" = 1
   check "sidecar has model panels for page 3" \
     test "$(q "$side" "select count(*) from analysed_pages where page = 2 and source = 'model'")" = 1

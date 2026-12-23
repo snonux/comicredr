@@ -21,7 +21,7 @@ comics="$PWD/$out/Comics"
 ga="$comics/Golden Age"
 db="$PWD/$out/home/.local/share/org.snonux.comicredr/comicredr.sqlite"
 cp "$corpus"/golden-age/all-top-comics-6.cbz "$corpus"/golden-age/weird-comics-004.cbz "$ga/"
-cp "$corpus/silver-age/reptisaurus-v2-005.cbz" "$comics/"
+cp "$corpus/pre-code/strange-suspense-stories-005.cbz" "$comics/"
 
 [[ -n "${E2E_SKIP_BUILD:-}" ]] || flutter build linux --release
 export DISPLAY=:97
@@ -63,7 +63,7 @@ key l Return;                 shot 01_in_golden_age # Golden Age, the first in C
 add_step() { # add_step name expected-count
   await "$2"; shot "$1"; check "$1" "$(books)" "$2"
 }
-cp "$corpus/silver-age/space-war-002.cbz" "$ga/";                        add_step 02_cbz_added 4
+cp "$corpus/pre-code/this-magazine-is-haunted-008.cbz" "$ga/";                        add_step 02_cbz_added 4
 cp "$corpus/golden-age-pdf/first-love-illustrated-078.pdf" "$ga/";       add_step 03_pdf_added 5
 cp -r "$corpus/modern/pepper-carrot-e06" "$ga/";                         add_step 04_folder_book_added 6
 mkdir "$ga/New Arc"; sleep 4
@@ -74,10 +74,10 @@ mv "$ga/weird-comics-004.cbz" "$ga/Weird Comics 004 renamed.cbz"
 for _ in $(seq 1 40); do [[ "$(has 'Golden Age/Weird Comics 004 renamed.cbz')" == 1 ]] && break; sleep 0.5; done
 sleep 1.5; shot 07_renamed
 check "renamed" "$(has 'Golden Age/Weird Comics 004 renamed.cbz')$(books)" 18
-mv "$ga/space-war-002.cbz" "$ga/New Arc/"
-for _ in $(seq 1 40); do [[ "$(has 'Golden Age/New Arc/space-war-002.cbz')" == 1 ]] && break; sleep 0.5; done
+mv "$ga/this-magazine-is-haunted-008.cbz" "$ga/New Arc/"
+for _ in $(seq 1 40); do [[ "$(has 'Golden Age/New Arc/this-magazine-is-haunted-008.cbz')" == 1 ]] && break; sleep 0.5; done
 sleep 1.5; shot 08_moved_into_subfolder
-check "moved" "$(has 'Golden Age/New Arc/space-war-002.cbz')$(books)" 18
+check "moved" "$(has 'Golden Age/New Arc/this-magazine-is-haunted-008.cbz')$(books)" 18
 rm "$ga/first-love-illustrated-078.pdf";                                  add_step 09_pdf_removed 7
 rm -r "$ga/pepper-carrot-e06";                                            add_step 10_folder_book_removed 6
 rm -r "$ga/New Arc";                                                      add_step 11_subfolder_deleted 4

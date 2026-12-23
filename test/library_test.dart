@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:archive/archive.dart';
@@ -10,6 +11,7 @@ import 'package:comicredr/src/library/providers.dart';
 import 'package:comicredr/src/library/scanner.dart';
 import 'package:comicredr/src/providers.dart';
 import 'package:comicredr/src/reader/reader_notifier.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -150,6 +152,77 @@ void main() {
       expect(File('$covers/${books['Sunday Strip #7']!.key}.jpg').existsSync(), isTrue);
       expect(scanner.last.failed, isEmpty);
       await scanner.dispose();
+    });
+
+    test('a library folder that cannot be read keeps its comics, and says so', () async {
+      final store = LibraryStore(db);
+      final scanner = LibraryScanner(store, coverDir: covers, workers: 1);
+      writeBook(root, 'Solo.cbz', 2);
+      await store.addRoot(root.path);
+      await scanner.scan();
+      root.renameSync('${root.path} unplugged');
+      ScanStatus? last;
+      final sub = scanner.status.listen((s) => last = s);
+      await scanner.scan();
+      await pumpEventQueue();
+      expect(await store.books(), hasLength(1), reason: 'an unplugged drive is not an empty one');
+      expect(last!.running, isFalse);
+      expect(last!.failed.single.$1, root.path);
+      expect(last!.failed.single.$2, contains('cannot be read'));
+
+      Directory('${root.path} unplugged').renameSync(root.path);
+      await scanner.scan();
+      await pumpEventQueue();
+      expect(last!.failed, isEmpty);
+      expect(await store.books(), hasLength(1));
+      await sub.cancel();
+      await scanner.dispose();
+    });
+
+    test('thousands of comics gone from a folder leave the library', () async {
+      final store = LibraryStore(db);
+      final id = await store.addRoot(root.path);
+      await db.batch((b) {
+        b.insertAll(db.books, [
+          for (var i = 0; i < 40000; i++)
+            BooksCompanion.insert(
+              contentKey: 'k$i',
+              title: 't',
+              series: 's',
+              pageCount: 1,
+              format: 'cbz',
+              addedAt: Value(DateTime(2026)),
+            ),
+        ]);
+        b.insertAll(db.files, [
+          for (var i = 0; i < 40000; i++)
+            FilesCompanion.insert(contentKey: 'k$i', rootId: id, relPath: '$i.cbz', size: 1, mtime: DateTime(2026)),
+        ]);
+      });
+      await store.forgetFiles(id, [for (var i = 1; i < 40000; i++) '$i.cbz']);
+      expect((await store.filesUnder(id)).keys, ['0.cbz'], reason: 'more than SQLite takes in one statement');
+    });
+
+    test('the library is read again at once after a change, and once more when a scan ends', () async {
+      final store = LibraryStore(db);
+      final seen = <int>[];
+      final sub = store.watchRoots().listen((r) => seen.add(r.length));
+      Future<void> until(int n) async {
+        for (var i = 0; i < 200 && (seen.isEmpty || seen.last != n); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        expect(seen.last, n);
+      }
+
+      await until(0);
+      await store.addRoot('/a');
+      await until(1);
+      await store.whileScanning(() async {
+        await store.addRoot('/b');
+        await store.addRoot('/c');
+      });
+      await until(3);
+      unawaited(sub.cancel()); // Done only when the next change comes.
     });
 
     test('removing a folder forgets its books', () async {
@@ -694,6 +767,15 @@ void main() {
       expect(find.byKey(const Key('breadcrumb')), findsOneWidget);
       expect(find.text('Indie'), findsWidgets);
       expect(find.text('2 books'), findsWidgets, reason: 'the The Spirit folder counts its two');
+      // The search box has all of a wide header that the path leaves.
+      tester.view.physicalSize = const Size(2600, 800);
+      await settle(tester);
+      final box = tester.getRect(find.byType(TextField));
+      final crumbs = tester.getRect(find.byKey(const Key('breadcrumb')));
+      expect(box.left - crumbs.right, closeTo(12, 1));
+      expect(box.width, greaterThan(800));
+      tester.view.physicalSize = const Size(1280, 800);
+      await settle(tester);
       expect(find.text('Pepper Carrot #6'), findsWidgets);
       expect(find.text('The Spirit'), findsWidgets, reason: 'the folder tile, not its books');
       expect(find.text('The Spirit #1'), findsNothing, reason: 'it is inside the The Spirit folder');

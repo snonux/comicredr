@@ -27,7 +27,7 @@ comics="$PWD/$out/Comics"
 db="$PWD/$out/home/.local/share/org.snonux.comicredr/comicredr.sqlite"
 
 # Copies, not links: the reader writes a sidecar beside each book.
-cp "$corpus"/silver-age/reptisaurus-v2-005.cbz "$corpus"/golden-age/all-top-comics-6.cbz "$comics/"
+cp "$corpus"/pre-code/strange-suspense-stories-005.cbz "$corpus"/golden-age/all-top-comics-6.cbz "$comics/"
 cp "$corpus"/golden-age/mercy-for-millions.cbz "$comics/"
 books=3
 
@@ -80,14 +80,14 @@ sleep 15
 shot 01_library
 check "nothing analysed with no comic open" "$(analysed)" 0
 
-# 2. Reptisaurus on its cover, guided view off: the whole comic, and only it.
-open reptisaurus
+# 2. Strange Suspense on its cover, guided view off: the whole comic, and only it.
+open suspense
 shot 02_open_plain
-n=$(pages Reptisaurus)
+n=$(pages Strange)
 t0=$(date +%s)
-wait_for 300 '(( $(of Reptisaurus) >= n ))' || true
-echo "reptisaurus: $n pages in $(( $(date +%s) - t0 )) s with the reader on page 1"
-check "every page of the open comic" "$(of Reptisaurus)" "$n"
+wait_for 300 '(( $(of Strange) >= n ))' || true
+echo "suspense: $n pages in $(( $(date +%s) - t0 )) s with the reader on page 1"
+check "every page of the open comic" "$(of Strange)" "$n"
 check "other comics untouched" "$(analysed)" "$n"
 key Escape; sleep 1
 
@@ -107,16 +107,16 @@ check "the comic not finished when closed" "$(( $(of 'All Top') < $(pages 'All T
 sleep 10
 check "closing stops the work" "$(analysed)" "$held"
 
-# 4. Guided view in Reptisaurus has its panels; its sidecar carries them.
-open reptisaurus
+# 4. Guided view in Strange Suspense has its panels; its sidecar carries them.
+open suspense
 key l; key l; key l; key l # Page 5: past the cover and the ads.
 key v; sleep 1.5
 shot 05_guided
 key l; sleep 1
 shot 06_guided_next_panel
-check "page 5 has frames" "$(sql "select count(*) > 1 from panels p join books b using (content_key) where b.title like 'Reptisaurus%' and p.page = 4 and p.kind = 'frame'")" 1
+check "page 5 has frames" "$(sql "select count(*) > 1 from panels p join books b using (content_key) where b.title like 'Strange Suspense%' and p.page = 4 and p.kind = 'frame'")" 1
 key v; key Escape; sleep 3 # The sidecar's debounce fires.
-side="$comics/.reptisaurus-v2-005.cbz.crdb"
+side="$comics/.strange-suspense-stories-005.cbz.crdb"
 check "sidecar carries every page" \
   "$(python3 -c 'import sqlite3,sys; print(sqlite3.connect(sys.argv[1]).execute("select count(distinct page) from analysed_pages").fetchone()[0])' "$side" 2>/dev/null || echo none)" "$n"
 stop

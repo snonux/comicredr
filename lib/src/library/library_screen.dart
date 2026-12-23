@@ -713,7 +713,6 @@ class LibraryScreenState extends ConsumerState<LibraryScreen> implements CoverSi
     );
   }
 
-  /// Handles a library intent; false for one that means nothing here.
   /// The library's menu (`F10`, the header's ⋮): what the header has no
   /// room for on a phone, and the actions only keys reached before, so
   /// every one of them has a way by touch.
@@ -769,6 +768,7 @@ class LibraryScreenState extends ConsumerState<LibraryScreen> implements CoverSi
     ];
   }
 
+  /// Handles a library intent; false for one that means nothing here.
   bool handle(ReaderCommand c) {
     _autoFirst = false;
     final n = _items.length;
@@ -1117,7 +1117,7 @@ class LibraryScreenState extends ConsumerState<LibraryScreen> implements CoverSi
     _search.clear();
     // Esc comes back out to the Favourites cover.
     final books = ref.read(booksProvider).value ?? const <LibraryBook>[];
-    final group = collectionGroups(books).where((s) => s.name == favouritesCollection).firstOrNull;
+    final group = _groups(books).where((s) => s.name == favouritesCollection).firstOrNull;
     setState(() {
       _query = '';
       _favourites = true;
@@ -1780,8 +1780,34 @@ class LibraryScreenState extends ConsumerState<LibraryScreen> implements CoverSi
     }
   }
 
-  /// The groups a cover can open: collections on their tab.
-  List<LibraryGroup> _groups(List<LibraryBook> books) => collectionGroups(books);
+  /// The groups a cover can open: collections on their tab. Kept while the
+  /// books are the same: the header asks for them at every build, and the
+  /// list below again, and working them out sorts every collection.
+  List<LibraryGroup> _groups(List<LibraryBook> books) {
+    if (!identical(books, _groupsFrom)) {
+      _groupsFrom = books;
+      _groupsNow = collectionGroups(books);
+    }
+    return _groupsNow;
+  }
+
+  List<LibraryBook>? _groupsFrom;
+  List<LibraryGroup> _groupsNow = const [];
+
+  /// Whether a comic is in [folder] or under it, kept while the books and
+  /// the folder are the same: every build asks.
+  bool _holdsBooks(String folder, List<LibraryBook> books) {
+    if (!identical(books, _holdsFrom) || folder != _holdsFolder) {
+      _holdsFrom = books;
+      _holdsFolder = folder;
+      _holds = books.any((b) => p.isWithin(folder, b.path) || b.copies.any((c) => p.isWithin(folder, c.path)));
+    }
+    return _holds;
+  }
+
+  List<LibraryBook>? _holdsFrom;
+  String? _holdsFolder;
+  bool _holds = false;
 
   /// Tabs that are lists of their own rather than cover grids.
   bool get _listTab => tab == LibraryTab.history;
@@ -1809,7 +1835,7 @@ class LibraryScreenState extends ConsumerState<LibraryScreen> implements CoverSi
         final started = _shown(books).where((b) => b.started && b.matches(q)).toList();
         return [for (final b in _sort.books(started, completedLast: true)) BookItem(b)];
       case LibraryTab.collections when _favourites:
-        final favourites = collectionGroups(books).where((s) => s.name == favouritesCollection).firstOrNull;
+        final favourites = _groups(books).where((s) => s.name == favouritesCollection).firstOrNull;
         return [
           for (final b in _sort.books(_shown(favourites?.books ?? const <LibraryBook>[])))
             if (b.matches(q)) BookItem(b),
@@ -1963,10 +1989,7 @@ class LibraryScreenState extends ConsumerState<LibraryScreen> implements CoverSi
     // Not while the books are still loading or a scan may be adding them: a
     // folder opened at start has none yet.
     final settled = ref.watch(booksProvider).hasValue && !(ref.watch(scanStatusProvider).value?.running ?? true);
-    while (settled &&
-        _folder != null &&
-        _folder != _folderRoot &&
-        !books.expand((b) => b.everyFile).any((b) => p.isWithin(_folder!, b.path))) {
+    while (settled && _folder != null && _folder != _folderRoot && !_holdsBooks(_folder!, books)) {
       _folder = p.dirname(_folder!);
       _selected = null;
       _detail = false;
@@ -2121,7 +2144,7 @@ class LibraryScreenState extends ConsumerState<LibraryScreen> implements CoverSi
               ? null
               : NavigationBar(
                   selectedIndex: tab.index,
-                  // Seven tabs leave no room for every label on a phone.
+                  // Six tabs leave no room for every label on a phone.
                   labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
                   onDestinationSelected: (i) => _setTab(LibraryTab.values[i]),
                   destinations: [
@@ -2164,37 +2187,36 @@ class LibraryScreenState extends ConsumerState<LibraryScreen> implements CoverSi
     // room for the tab's name as well: the search box shrank to "Searc…".
     // The rail names the tab there.
     final titled = MediaQuery.sizeOf(context).width >= 840;
+    // What names the open collection or folder, beside the search box.
+    Widget? name;
+    var share = 0.5;
+    if (group != null) {
+      name = Text(group.name, style: theme.textTheme.titleLarge, overflow: TextOverflow.ellipsis);
+    } else if (tab == LibraryTab.collections && _favourites) {
+      name = Text(favouritesCollection, style: theme.textTheme.titleLarge, overflow: TextOverflow.ellipsis);
+    } else if (tab == LibraryTab.folders && _folder != null) {
+      name = _breadcrumb(theme);
+      share = 0.75;
+    }
     final row = Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 8, 4),
       child: Row(
         children: [
-          if (group != null) ...[
-            _backButton('Back to collections'),
-            Flexible(
-              child: Text(group.name, style: theme.textTheme.titleLarge, overflow: TextOverflow.ellipsis),
-            ),
-            const SizedBox(width: 12),
-          ] else if (tab == LibraryTab.collections && _favourites) ...[
-            _backButton('Back to collections'),
-            Flexible(
-              child: Text(favouritesCollection, style: theme.textTheme.titleLarge, overflow: TextOverflow.ellipsis),
-            ),
-            const SizedBox(width: 12),
-          ] else if (tab == LibraryTab.folders && _folder != null) ...[
+          if (group != null || (tab == LibraryTab.collections && _favourites))
+            _backButton('Back to collections')
+          else if (tab == LibraryTab.folders && _folder != null)
             IconButton(
               key: const Key('folderUp'),
               icon: const Icon(Icons.arrow_upward),
               tooltip: KeyHints.tip(context, 'Up a folder', ReaderIntent.back),
               onPressed: back,
-            ),
-            Flexible(flex: 3, child: _breadcrumb(theme)),
-            const SizedBox(width: 12),
-          ] else if (titled) ...[
+            )
+          else if (titled) ...[
             // A phone's bottom tabs name the tab already, a small tablet's rail too.
             Text(tab.label, style: theme.textTheme.titleLarge),
             const SizedBox(width: 16),
           ],
-          Expanded(child: _searchField()),
+          Expanded(child: name == null ? _searchField() : _nameAndSearch(name, share)),
           // On a phone, only on the Reading tab: the Folders tab's header,
           // where the app starts, has no room left for it.
           if (ref.watch(recentBooksProvider).firstOrNull case final last?
@@ -2329,6 +2351,23 @@ class LibraryScreenState extends ConsumerState<LibraryScreen> implements CoverSi
       widget.keysFocus?.requestFocus();
       if (_items.isNotEmpty) _select(0);
     },
+  );
+
+  /// [name], in no more than [share] of the room, and the search box in all
+  /// that it leaves. Two flexible children of the header would each keep
+  /// their share: a short name left a gap at the header's end and a search
+  /// box too narrow to read.
+  Widget _nameAndSearch(Widget name, double share) => LayoutBuilder(
+    builder: (context, box) => Row(
+      children: [
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: math.max(0, box.maxWidth - 12) * share),
+          child: name,
+        ),
+        const SizedBox(width: 12),
+        Expanded(child: _searchField()),
+      ],
+    ),
   );
 
   /// Where you are on the Folders tab: the library folder, then each

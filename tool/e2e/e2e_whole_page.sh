@@ -12,7 +12,7 @@
 # the next one are taken in single-page mode first; the status line is
 # cropped off before comparing. Both pages need panels guided view steps
 # through, so pick pages that pass the confidence gate (not a splash; in
-# reptisaurus-v2-005.cbz from the corpus, pages 4 and 5 do) and set
+# strange-suspense-stories-005.cbz from the corpus, pages 4 and 5 do) and set
 # COMICREDR_MODEL to the trained .onnx file as in e2e_linux.sh.
 #
 # Needs: Xvfb, xdotool, ImageMagick, a C compiler and GTK 3 and X11 headers.
@@ -63,9 +63,11 @@ shot() { import -window root "$out/$1.png"; }
 # Touch in the Flutter view's logical pixels, as in e2e_linux.sh.
 touch() { echo "$@" >>"$touches"; sleep 0.016; }
 tap() { touch down 0 "$1" "$2"; touch up 0 "$1" "$2"; sleep "$step"; }
+# A flick in 8 moves, about 0.2 s as a finger makes it: guided view takes a
+# slower drag for moving the page about.
 swipe() {
   touch down 0 "$1" "$2"
-  for i in $(seq 1 20); do touch move 0 $(( $1 + ($3 - $1) * i / 20 )) "$2"; done
+  for i in $(seq 1 8); do touch move 0 $(( $1 + ($3 - $1) * i / 8 )) "$2"; done
   touch up 0 "$3" "$2"
   sleep "$step"
 }

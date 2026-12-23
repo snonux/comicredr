@@ -86,14 +86,18 @@ String _clean(String s) => s.replaceAll(RegExp(r'^[\s\-–:,.]+|[\s\-–:,]+$'),
 /// "The" and spacing do not split a series.
 String seriesKey(String series) {
   var s = series.toLowerCase().replaceAll('&', ' and ');
-  s = s.replaceAll(RegExp(r"[^\p{L}\p{N}]+", unicode: true), ' ').trim();
-  return s.replaceFirst(RegExp(r'^the '), '');
+  s = s.replaceAll(_notLetters, ' ').trim();
+  return s.startsWith('the ') ? s.substring(4) : s;
 }
+
+final _notLetters = RegExp(r"[^\p{L}\p{N}]+", unicode: true);
 
 /// An issue number as a number to sort by: `3`, `3.5`, `12a` → 12. Null for
 /// numbers that are not numbers (`½`, `Annual`), which sort last.
 double? issueOrder(String? number) {
   if (number == null) return null;
-  final m = RegExp(r'^-?\d+(?:\.\d+)?').firstMatch(number.trim());
+  final m = _leadingNumber.firstMatch(number.trim());
   return m == null ? null : double.parse(m.group(0)!);
 }
+
+final _leadingNumber = RegExp(r'^-?\d+(?:\.\d+)?');

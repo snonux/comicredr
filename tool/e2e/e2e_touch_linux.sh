@@ -139,10 +139,12 @@ double_tap 640 340
 expect "$(q "select value from settings where key = 'reader.fullscreen'")" false "double-tap again: windowed"
 pinch 640 340 60 180
 swipe 800 340 500 340;     expect "$(page)" 2 "a drag on a zoomed page pans, no page turn"
-pinch 640 340 180 60;      expect "$(zoom)" 1.0 "pinch back to the whole page"
+# To within the 1% the app itself counts as not zoomed.
+unzoomed() { awk -v z="$(zoom)" 'BEGIN { print (z <= 1.01) ? "yes" : z }'; }
+pinch 640 340 180 60;      expect "$(unzoomed)" yes "pinch back to the whole page"
 pinch 640 340 60 260; shot 06_pinch
 if zoomed; then ok "pinch zooms (zoom $(zoom))"; else fail "pinch: zoom $(zoom)"; fi
-pinch 640 340 260 40;      expect "$(zoom)" 1.0 "pinch back out"
+pinch 640 340 260 40;      expect "$(unzoomed)" yes "pinch back out"
 tap 640 340; shot 07_fullscreen
 expect "$(q "select value from settings where key = 'reader.fullscreen'")" true "tap the middle: fullscreen"
 tap 640 340; shot 08_windowed

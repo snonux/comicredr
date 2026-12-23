@@ -97,6 +97,9 @@ def main():
 
     for b in [] if a.skip_books else m.get("book", []):
         dest = out / b["name"]
+        if b.get("gone") and not dest.exists():
+            print(f"gone    {b['name']}: {b['gone']}")
+            continue
         try:
             download(b["url"], dest, b.get("sha256") or None)
             print(f"ok      {b['name']}  sha256={_sha(dest)}")

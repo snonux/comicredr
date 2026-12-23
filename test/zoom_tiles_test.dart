@@ -103,5 +103,21 @@ void main() {
     expect(panel.region.left + panel.region.width, greaterThanOrEqualTo(f.x + f.w));
     expect(panel.region.top, lessThanOrEqualTo(f.y));
     expect(panel.region.top + panel.region.height, greaterThanOrEqualTo(f.y + f.h));
+
+    // The next panel's tile was made meanwhile: nothing real (a decode) can
+    // happen in the pumps alone, and it is there once the camera is.
+    await settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyL, character: 'l');
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final next = c.read(readerProvider);
+    expect((next.page, next.panelIndex), (0, 1));
+    final ahead = view().tiles[0], g = next.focus!;
+    expect(ahead, isNotNull, reason: 'the next panel is sharp at once');
+    expect(ahead!.region.top, lessThanOrEqualTo(g.y));
+    expect(ahead.region.top + ahead.region.height, greaterThanOrEqualTo(g.y + g.h));
+    expect(ahead.region.left, lessThanOrEqualTo(g.x));
+    expect(ahead.region.left + ahead.region.width, greaterThanOrEqualTo(g.x + g.w));
   });
 }

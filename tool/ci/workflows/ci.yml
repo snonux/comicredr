@@ -226,7 +226,7 @@ jobs:
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: tool/ci/ci_android_smoke.sh app-release.apk test/corpus/silver-age/reptisaurus-v2-005.cbz
+          script: tool/ci/ci_android_smoke.sh app-release.apk test/corpus/pre-code/strange-suspense-stories-005.cbz
       - if: always()
         uses: actions/upload-artifact@v4
         with:

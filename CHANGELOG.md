@@ -5,6 +5,41 @@ lives in `pubspec.yaml`; `make version` prints it, `comicredr --version`
 reports it, and the app shows it in the library's status line and in
 the `?` overlay.
 
+## Unreleased
+
+Faster, on Linux and Android alike:
+
+- Comics open sooner: what the app remembers of a comic (its place,
+  panels, bookmarks and settings) is read all at once, and looking for
+  panels waits until the first page is on screen. A PDF's first page
+  gains the most.
+- Large libraries answer quicker: showing, sorting and searching a
+  library of thousands of comics takes a half to a tenth of the time it
+  did, and so does starting the app with one.
+- In guided view the next panel is made sharp while you read this one,
+  so it no longer comes up soft first, and gliding between panels
+  redraws less.
+
+Fixed:
+
+- A library folder that cannot be read, such as a drive that is not
+  plugged in, no longer loses its comics from the library. They stay,
+  and `g!` says that the folder could not be read.
+- Sync with S3 no longer hangs when the server goes away in the middle
+  of a transfer: it gives up and tries again later. Until now nothing
+  synced any more before the app was started again.
+- **Test connection** in the S3 settings names refused keys as such; it
+  mostly said that the server did not answer.
+- In guided view a quick flick steps on more reliably: lifting the finger
+  counted as slowing down, so some flicks only moved the page.
+- In guided view a page can no longer be dragged off the screen, and a
+  swipe that the pause on whole pages holds back no longer leaves the
+  page pushed aside.
+- Inside a folder or a collection the library's search box uses the whole
+  header again, instead of being cut short beside an empty stretch.
+- Taking tens of thousands of comics out of a folder at once no longer
+  makes the scan fail.
+
 ## 0.12.1
 
 - A collection of one comic says "1 book", not "1 books".

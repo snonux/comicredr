@@ -75,6 +75,12 @@ class _ReaderTouchState extends State<ReaderTouch> {
   Offset _start = Offset.zero;
   Offset _last = Offset.zero;
   Duration _startTime = Duration.zero;
+
+  /// When the finger last moved, and how long after that it has rested:
+  /// as long as Flutter's own gestures take a finger to have stopped.
+  Duration _movedAt = Duration.zero;
+  static const _rested = Duration(milliseconds: 40);
+
   Matrix4? _startTransform;
   VelocityTracker? _velocity;
 
@@ -116,7 +122,7 @@ class _ReaderTouchState extends State<ReaderTouch> {
     }
     _primary = e.pointer;
     _start = _last = e.localPosition;
-    _startTime = e.timeStamp;
+    _startTime = _movedAt = e.timeStamp;
     _startTransform = widget.viewTransform();
     _velocity = VelocityTracker.withKind(e.kind)..addPosition(e.timeStamp, e.localPosition);
     _longPressed = false;
@@ -139,6 +145,7 @@ class _ReaderTouchState extends State<ReaderTouch> {
     if ((e.localPosition - from).distance >= kTouchSlop) _anyMoved = true;
     if (e.pointer != _primary) return;
     _last = e.localPosition;
+    _movedAt = e.timeStamp;
     _velocity?.addPosition(e.timeStamp, e.localPosition);
     if ((_last - _start).distance >= kTouchSlop) _cancelLongPress();
   }
@@ -146,8 +153,13 @@ class _ReaderTouchState extends State<ReaderTouch> {
   void _onUp(PointerUpEvent e) {
     if (_downAt.remove(e.pointer) == null) return;
     if (e.pointer == _primary && !_multi) {
+      // Lifted where it last moved, as most flicks are: no sample of its
+      // own, which would read as the finger stopping and make a flick a
+      // slow drag. One that rested first did stop.
+      if (e.localPosition != _last || e.timeStamp - _movedAt > _rested) {
+        _velocity?.addPosition(e.timeStamp, e.localPosition);
+      }
       _last = e.localPosition;
-      _velocity?.addPosition(e.timeStamp, e.localPosition);
       _cancelLongPress();
       if (!_longPressed) _finish(e.timeStamp - _startTime);
     }

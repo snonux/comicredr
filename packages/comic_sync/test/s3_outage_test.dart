@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -51,6 +52,57 @@ void main() {
       }
     });
   }
+
+  test('a server that goes quiet in the middle of a transfer is given up on', () async {
+    final quiet = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final held = <Socket>[];
+    quiet.listen((s) {
+      held.add(s);
+      var answered = false;
+      // Half of the comic, then nothing; what is sent here is not read to
+      // the end either.
+      late final StreamSubscription<Uint8List> sub;
+      sub = s.listen((data) {
+        if (answered) return;
+        answered = true;
+        if (String.fromCharCodes(data).startsWith('GET')) {
+          s.write('HTTP/1.1 200 OK\r\nContent-Length: 1000\r\nETag: "e"\r\n\r\n${'x' * 500}');
+        } else {
+          sub.pause();
+        }
+      }, onError: (_) {});
+    });
+    final slow = S3Store(
+      S3Config(
+        endpoint: Uri.parse('http://127.0.0.1:${quiet.port}'),
+        bucket: 'comics',
+        accessKey: 'test',
+        secretKey: 'test',
+        region: 'garage',
+      ),
+      callTimeout: const Duration(milliseconds: 300),
+      stalledUpload: const Duration(milliseconds: 300),
+    );
+    addTearDown(() async {
+      slow.close();
+      for (final s in held) {
+        s.destroy();
+      }
+      await quiet.close();
+    });
+    final unreachable = isA<RemoteException>().having((e) => e.failure, 'failure', RemoteFailure.unreachable);
+    final tmp = Directory.systemTemp.createTempSync('s3_outage_test');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final sink = File('${tmp.path}/comic.cbz').openWrite();
+    addTearDown(sink.close);
+    await expectLater(slow.get('comic.cbz'), throwsA(unreachable));
+    await expectLater(slow.download('comic.cbz', sink), throwsA(unreachable));
+    final big = Uint8List(1 << 20);
+    await expectLater(
+      slow.put('comic.cbz', Stream.fromIterable([for (var i = 0; i < 4; i++) big]), size: 4 << 20),
+      throwsA(unreachable),
+    );
+  }, timeout: const Timeout(Duration(seconds: 20)));
 
   test('HTTP 403 remains a key refusal', () async {
     status = 403;

@@ -65,6 +65,7 @@ style = "silver-age"
 url = "https://archive.org/download/space-war-018-vol-1-september-1962charltonc-2c-colorcorrected-das-fat-jiggler_202604/Space%20War%20002%20%281959-12.Charlton%29%28c2c.Geo%29.cbz"
 licence = "public domain (copyright not renewed), Charlton 1959"
 purpose = "late-50s sci-fi, Ditko-era Charlton layouts"
+gone = "taken down from archive.org, seen 2026-12; kept for the pages labelled from it"
 sha256 = "0c7653953ebbabc637871ab4196824eb792502dc098e2340af3c7365c313a85b"
 
 [[book]]
@@ -73,7 +74,24 @@ style = "silver-age"
 url = "https://archive.org/download/reptisaurus-the-terrible-v-2-006-charlton-1962-vigilante-407/Reptisaurus%20the%20Terrible%20v2%20005%20%5BCharlton%5D%20%281962%29%20%28Vigilante407%29.cbz"
 licence = "public domain (copyright not renewed), Charlton 1962"
 purpose = "monster book, big splash panels"
+gone = "taken down from archive.org, seen 2026-12; kept for the pages labelled from it"
 sha256 = "43c60f94025869bd465ab9f3a7c9efcc1f38a0eeb630aec445d2c71c344e6ad7"
+
+[[book]]
+name = "pre-code/strange-suspense-stories-005.cbz"
+style = "golden-age-grid"
+url = "https://archive.org/download/fawcett_Strange_Suspense_Stories_005_Fawcett_1953/Strange%20Suspense%20Stories%20005%20%28Fawcett%201953%29.cbz"
+licence = "public domain (copyright not renewed), Fawcett 1953"
+purpose = "a splash page (3), then pages of plain grids (4 on): the e2e scripts' usual comic"
+sha256 = "3350a68c7b6466265883625c599ef16d9e5bde168df439a5e2954616380fc5ea"
+
+[[book]]
+name = "pre-code/this-magazine-is-haunted-008.cbz"
+style = "golden-age-grid"
+url = "https://archive.org/download/fawcett_This_Magazine_Is_Haunted_008_1952/This%20Magazine%20Is%20Haunted%20008%20%281952%29.cbz"
+licence = "public domain (copyright not renewed), Fawcett 1952"
+purpose = "a second comic for the e2e scripts"
+sha256 = "25a94f023428ef19b77b172a0465b9a5998b9d6f71b0bc0520e7ba105977a118"
 
 [[book]]
 name = "bw-indie/barefoot-bride.pdf"

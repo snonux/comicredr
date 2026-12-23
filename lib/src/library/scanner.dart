@@ -77,7 +77,7 @@ class LibraryScanner {
   Future<void> _loop() async {
     do {
       _again = false;
-      await _scanOnce();
+      await store.whileScanning(_scanOnce);
     } while (_again);
   }
 
@@ -93,23 +93,30 @@ class LibraryScanner {
     // unless its content was seen already (moved, copied or put back).
     final todo = <(int, String, Candidate, bool)>[];
     final scanned = <int>[];
+    final failed = <(String, String)>[];
+    // Listed once for them all, off the UI isolate: asking for each comic's
+    // own held the app up at every start, and on Android at every return.
+    Set<String>? covers;
     for (final root in await store.roots()) {
       final List<Candidate> found;
       try {
         found = await _find(root.path);
       } catch (e) {
         debugPrint('Cannot scan ${root.path}: $e');
-        continue; // An unplugged drive is not an empty one: keep its books.
+        // An unplugged drive is not an empty one: keep its books, and say so.
+        failed.add((root.path, 'This library folder cannot be read now, so its comics are left as they were'));
+        continue;
       }
       scanned.add(root.id);
       final known = await store.filesUnder(root.id);
+      if (known.isNotEmpty) covers ??= await _covers(coverDir);
       final seen = <String>{};
       for (final c in found) {
         seen.add(c.relPath);
         final k = known[c.relPath];
         final unchanged = k != null && k.size == c.size && k.mtime.millisecondsSinceEpoch ~/ 1000 == c.mtimeMs ~/ 1000;
         // A cleared cache loses covers; reading the book again puts it back.
-        if (unchanged && File(coverFile(coverDir, k.contentKey)).existsSync()) continue;
+        if (unchanged && covers!.contains(p.basename(coverFile(coverDir, k.contentKey)))) continue;
         todo.add((root.id, root.path, c, k == null && root.scannedAt != null));
       }
       await store.forgetFiles(root.id, known.keys.where((k) => !seen.contains(k)));
@@ -118,7 +125,6 @@ class LibraryScanner {
 
     // Nearest the top of the shelf first, so covers fill in in order.
     todo.sort((a, b) => naturalCompare(a.$3.relPath, b.$3.relPath));
-    final failed = <(String, String)>[];
     var done = 0;
     _emit(ScanStatus(running: true, total: todo.length));
     var next = 0;
@@ -240,7 +246,25 @@ class LibraryScanner {
 
 // Top-level, so the closure sent to the worker captures a path and
 // nothing else.
-Future<List<Candidate>> _find(String root) => Isolate.run(() => findBooks(root));
+Future<List<Candidate>> _find(String root) => Isolate.run(() {
+  // One that cannot be listed (a drive not plugged in, storage access taken
+  // away) throws here; [findBooks] would find it empty, and the scan forget
+  // every comic in it.
+  Directory(root).listSync();
+  return findBooks(root);
+});
+
+/// The names of the files in the cover folder [dir].
+Future<Set<String>> _covers(String dir) => Isolate.run(() {
+  try {
+    return {
+      for (final e in Directory(dir).listSync(followLinks: false))
+        if (e is File) p.basename(e.path),
+    };
+  } on FileSystemException {
+    return const {}; // Not made yet.
+  }
+});
 
 Future<List<String>> _folders(String root) => Isolate.run(() {
   final out = <String>[];

@@ -375,13 +375,14 @@ class S3Sync {
   Future<void> _noteMoves() async {
     if (await _connect(localOnly: true) == null) return;
     final me = (await sidecars.device()).name;
+    final roots = await _db.select(_db.roots).get();
     var moved = 0;
     for (final row in await _db.select(_db.s3Books).get()) {
       if (row.pending == S3Pending.upload || row.pending == S3Pending.remove) continue;
       final at = await sidecars.placeOf(row.contentKey);
       // Not here, or moved away and not scanned in at its new place yet.
-      if (at == null || FileSystemEntity.typeSync(at.path) == FileSystemEntityType.notFound) continue;
-      final here = await _relPath(at.path);
+      if (at == null || await FileSystemEntity.type(at.path) == FileSystemEntityType.notFound) continue;
+      final here = _relTo(roots, at.path);
       if (here == row.place) continue;
       final m = Manifest.decode(row.manifest);
       final before = row.place ?? (m != null && m.uploadedBy == me ? m.relPath : here);
@@ -402,8 +403,9 @@ class S3Sync {
 
   /// Where [path] is under its library folder, with `/`: what a manifest's
   /// [Manifest.relPath] says. Its name alone when it is in none.
-  Future<String> _relPath(String path) async {
-    final roots = await _db.select(_db.roots).get();
+  Future<String> _relPath(String path) async => _relTo(await _db.select(_db.roots).get(), path);
+
+  static String _relTo(List<LibraryRoot> roots, String path) {
     final root = roots.where((r) => p.equals(r.path, path) || p.isWithin(r.path, path)).firstOrNull;
     return root == null ? p.basename(path) : p.split(p.relative(path, from: root.path)).join('/');
   }

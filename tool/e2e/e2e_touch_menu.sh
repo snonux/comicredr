@@ -113,9 +113,12 @@ tap 1212 28 5; shot 02_library_menu
 changed 01_library 02_library_menu 50000 "the library's ⋮ opens the menu"
 tap 820 642; shot 03_closed
 same 01_library 03_closed 3000 "Close leaves the menu with nothing done"
-tap 1212 28 5; tap 560 548
+# Its Shuffle line is below the fold: the list scrolled to its end.
+library_menu_end() { tap 1212 28 5; swipe 640 550 640 100; swipe 640 550 640 100; swipe 640 550 640 100; sleep 1; }
+library_menu_end; shot 03b_library_menu_end; tap 560 207
 expect "$(setting library.shuffle)" true "the menu's Shuffle line"
-tap 1212 28 5; tap 560 548
+# Shuffled, a line for other random pages comes after it.
+library_menu_end; shot 03c_library_menu_end; tap 560 167
 expect "$(setting library.shuffle)" false "and again: shuffle off"
 
 # 2. A comic, opened by taps on the Books tab.

@@ -59,6 +59,20 @@ Future<ConnectionReport> checkConnection(RemoteStore store, S3Config config) asy
     await store.delete(key);
     return ConnectionReport.ok(watch.elapsed);
   } on RemoteException catch (e) {
-    return ConnectionReport.failed(step, e, watch.elapsed);
+    return ConnectionReport.failed(step, await _refusal(store, config, e), watch.elapsed);
   }
+}
+
+/// [e], or why the server cut a write off when it did answer: one that
+/// refuses the keys may close the connection while the write is still
+/// coming, which looks like no answer at all. A listing sends nothing that
+/// could be cut off, so its answer says what is wrong.
+Future<RemoteException> _refusal(RemoteStore store, S3Config config, RemoteException e) async {
+  if (e.failure != RemoteFailure.unreachable) return e;
+  try {
+    await store.list(config.key('.check/')).isEmpty;
+  } on RemoteException catch (listing) {
+    return listing;
+  }
+  return e;
 }

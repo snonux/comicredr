@@ -95,10 +95,17 @@ class PageCache {
   /// whole at that scale, cropped, and only the crop kept. With [sharpen],
   /// a crop narrower than asked for is enlarged and sharpened.
   Future<Tile> tile(int index, int fullWidth, PageRegion region, {bool sharpen = false}) async {
-    final key = (index: index, width: _bucket(fullWidth), height: 0, region: region, sharpen: sharpen);
+    final key = _tile(index, fullWidth, region, sharpen);
     final image = await _load(key, urgent: true);
     return (image: image.clone(), region: _regions[key] ?? region);
   }
+
+  /// Starts decoding a [tile] the reader is likely to want next.
+  void prefetchTile(int index, int fullWidth, PageRegion region, {bool sharpen = false}) =>
+      unawaited(_load(_tile(index, fullWidth, region, sharpen)).then((_) {}, onError: (_) {}));
+
+  static _Key _tile(int index, int fullWidth, PageRegion region, bool sharpen) =>
+      (index: index, width: _bucket(fullWidth), height: 0, region: region, sharpen: sharpen);
 
   /// Under memory pressure: drops every decoded page and tile but those of
   /// [keep], the pages on screen.

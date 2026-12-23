@@ -14,8 +14,8 @@ cd "$(dirname "$0")/../.."
 export E2E_SKIP_BUILD=1
 
 c=test/corpus
-reptisaurus=$c/silver-age/reptisaurus-v2-005.cbz
-space_war=$c/silver-age/space-war-002.cbz
+suspense=$c/pre-code/strange-suspense-stories-005.cbz
+haunted=$c/pre-code/this-magazine-is-haunted-008.cbz
 all_top=$c/golden-age/all-top-comics-6.cbz
 mercy=$c/golden-age/mercy-for-millions.cbz
 first_love=$c/golden-age-pdf/first-love-illustrated-078.pdf
@@ -32,19 +32,19 @@ if [[ $name == --list ]]; then
 fi
 case "$name" in
   linux-book)     set -- tool/e2e/e2e_linux.sh "$all_top" ;;
-  bookmarks)      set -- tool/e2e/e2e_bookmarks.sh "$space_war" ;;
-  details|pages)  set -- "tool/e2e/e2e_$name.sh" "$reptisaurus" "$first_love" ;;
-  edit)           set -- tool/e2e/e2e_edit.sh "$space_war" "$reptisaurus" "$pepper" ;;
+  bookmarks)      set -- tool/e2e/e2e_bookmarks.sh "$haunted" ;;
+  details|pages)  set -- "tool/e2e/e2e_$name.sh" "$suspense" "$first_love" ;;
+  edit)           set -- tool/e2e/e2e_edit.sh "$pepper" "$haunted" "$suspense" ;;
   reset|whole_page|regions|resize)
-                  set -- "tool/e2e/e2e_$name.sh" "$reptisaurus" ;;
-  pause_whole)    set -- tool/e2e/e2e_pause_whole.sh "$reptisaurus" 3 ;;
-  resume)         set -- tool/e2e/e2e_resume.sh "$reptisaurus" ;;
+                  set -- "tool/e2e/e2e_$name.sh" "$suspense" ;;
+  pause_whole)    set -- tool/e2e/e2e_pause_whole.sh "$suspense" 3 ;;
+  resume)         set -- tool/e2e/e2e_resume.sh "$suspense" ;;
   spreads)        set -- tool/e2e/e2e_spreads.sh "$all_top" "$i_villain" ;;
   m9)             set -- tool/e2e/e2e_m9.sh "$mercy" ;;
   memory)         set -- tool/e2e/e2e_memory.sh "$all_top" ;;
   sidecar)
     # Its read-only shelf is a bind mount, which needs root.
-    exec sudo -E env "PATH=$PATH" tool/e2e/e2e_sidecar.sh "$reptisaurus" "$first_love" "$pepper" ;;
+    exec sudo -E env "PATH=$PATH" tool/e2e/e2e_sidecar.sh "$suspense" "$first_love" "$pepper" ;;
   margins)
     # It pads labelled eval pages, so it needs them extracted first.
     [[ -d detector/eval_pages ]] || python3 detector/extract_pages.py test/corpus detector/eval_pages --per-book 400 >/dev/null

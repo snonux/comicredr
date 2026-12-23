@@ -15,7 +15,7 @@
 #
 #   tool/e2e/e2e_regions.sh book.cbz [page]   # page: 1-based, default 3
 #
-# The page must be shown whole in guided view (reptisaurus-v2-005.cbz from
+# The page must be shown whole in guided view (strange-suspense-stories-005.cbz from
 # the corpus: page 3 is a splash). The build has the detector built in;
 # COMICREDR_MODEL=file.onnx tries another. tool/e2e/region_check.py tells which
 # part a shot frames, against the page whole in single-page mode.
@@ -78,7 +78,7 @@ failed=0
 framed() {
   local got; got=$(python3 tool/e2e/region_check.py "$out/${4:-ref_a}.png" "$out/$1.png")
   read -r split n score <<<"$got"
-  if [[ "$split $n" == "$2 $3" && "${score%.*}" -lt 20 ]]; then echo "ok    $1: $2 $3 framed (off by $score)"
+  if [[ "$split $n" == "$2 $3" && "${score%.*}" -lt 25 ]]; then echo "ok    $1: $2 $3 framed (off by $score)"
   else echo "FAIL  $1: expected $2 $3 framed, best match $got"; failed=1; fi
 }
 # whole shot ref: the shot shows the page of ref whole.

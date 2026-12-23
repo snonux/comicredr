@@ -5613,6 +5613,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'files_content_key',
     'CREATE INDEX files_content_key ON files (content_key)',
   );
+  late final Index collectionBooksContentKey = Index(
+    'collection_books_content_key',
+    'CREATE INDEX collection_books_content_key ON collection_books (content_key)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5632,6 +5636,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     collectionBooks,
     s3Books,
     filesContentKey,
+    collectionBooksContentKey,
   ];
 }
 

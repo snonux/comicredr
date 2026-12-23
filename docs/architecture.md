@@ -433,7 +433,10 @@ flowchart LR
 
 - **The index database** is the working store the library and the reader
   read and write. It is rebuilt from the files and their sidecars, so it
-  is really a cache of them plus this install's settings.
+  is really a cache of them plus this install's settings. What watches it
+  (`LibraryStore._live`) reads it again when a table changes, and only
+  now and again while a scan writes. A library folder that cannot be
+  listed keeps its rows: only a folder that was read forgets files.
 - **Folders give the library its structure**; there are no series. The
   folder a book is directly in names it (`Batman` for
   `Batman/Batman 181.cbz`, so the title reads `Batman #181`, the issue

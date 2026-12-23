@@ -31,6 +31,7 @@ class ReaderNotifier extends Notifier<ReaderState> {
   @override
   ReaderState build() {
     ref.onDispose(() => unawaited(_bookmarkWatch?.cancel()));
+    ref.onDispose(() => _unshownLimit?.cancel());
     listenSelf((prev, next) {
       final same = prev != null && prev.onWholePage && prev.page == next.page && identical(prev.book, next.book);
       if (!next.onWholePage) {
@@ -191,10 +192,34 @@ class ReaderNotifier extends Notifier<ReaderState> {
     timing('open: sidecar', clock);
     // Titles edited in the library, some perhaps just now from the sidecar.
     // With no edits, the folder the book is in names it, as in the library.
-    final edits = await _orNull(() => ref.read(libraryStoreProvider).edits(book.key));
+    // All of what the index knows is asked for at once: one after another,
+    // each question waited for the answer before it to cross isolates.
+    // A broken index must not keep a book from opening: each of these falls
+    // back to nothing saved. A detector that failed to load leaves the
+    // cached panels unread; the drain falls back to classic CV and finds
+    // them again.
+    final key = book.key;
+    final library = ref.read(libraryStoreProvider);
+    Future<Map<int, DetectedPage>?> cachedPanels() async {
+      final detector = await ref.read(panelDetectorProvider.future);
+      if (superseded()) return null;
+      return ref.read(panelStoreProvider).load(key, source: detector.source, version: detector.version);
+    }
+
+    final (edits, roots, saved, started, panels, savedMarks, settings) = await (
+      _orNull(() => library.edits(key)),
+      _orNull(library.roots),
+      _orNull(() => _progress.load(key)),
+      _orNull(() => library.startedMarkOf(key)),
+      _orNull(cachedPanels),
+      _orNull(() => ref.read(markStoreProvider).load(key)),
+      _loadSettings(state),
+    ).wait;
     if (superseded()) return book.doc.close();
-    final roots = await _orNull(() => ref.read(libraryStoreProvider).roots());
-    if (superseded()) return book.doc.close();
+    final cached = panels ?? const <int, DetectedPage>{};
+    final marks = savedMarks ?? const {};
+    final (:whole, :pause, :seconds, :night, :trim, :cleanUp, :fullscreen) = settings;
+    timing('open: place, panels, marks and settings', clock);
     book = book.withEdits(
       edits ?? const {},
       roots: [
@@ -202,30 +227,6 @@ class ReaderNotifier extends Notifier<ReaderState> {
           for (final r in roots) r.path,
       ],
     );
-    // A broken index must not keep a book from opening: each of these falls
-    // back to nothing saved.
-    final saved = await _orNull(() => _progress.load(book.key));
-    if (superseded()) return book.doc.close();
-    final started = await _orNull(() => ref.read(libraryStoreProvider).startedMarkOf(book.key));
-    if (superseded()) return book.doc.close();
-    // A detector that failed to load leaves the cached panels unread; the
-    // drain falls back to classic CV and finds them again.
-    timing('open: position', clock);
-    final detector = await _orNull(() => ref.read(panelDetectorProvider.future));
-    if (superseded()) return book.doc.close();
-    timing('open: detector', clock);
-    final cached = detector == null
-        ? const <int, DetectedPage>{}
-        : await _orNull(
-                () => ref.read(panelStoreProvider).load(book.key, source: detector.source, version: detector.version),
-              ) ??
-              const <int, DetectedPage>{};
-    if (superseded()) return book.doc.close();
-    final marks = await _orNull(() => ref.read(markStoreProvider).load(book.key)) ?? const {};
-    if (superseded()) return book.doc.close();
-    final (:whole, :pause, :seconds, :night, :trim, :cleanUp, :fullscreen) = await _loadSettings(state);
-    if (superseded()) return book.doc.close();
-    timing('open: panels, marks and settings', clock);
     final page = (at?.page ?? saved?.page ?? 0).clamp(0, book.doc.pageCount - 1);
     // The saved spot wins; a book never read, or saved before the view was,
     // keeps the mode the reader is in.
@@ -282,6 +283,8 @@ class ReaderNotifier extends Notifier<ReaderState> {
     _openedAt = this.clock();
     _peeking = !(started ?? (saved != null && !saved.peek));
     _saveProgress(book);
+    pageShown();
+    if (hasView) _unshown = Completer<void>();
     _ensurePanels();
     _watchBookmarks(book);
     unawaited(_readWidePages(book));
@@ -683,6 +686,7 @@ class ReaderNotifier extends Notifier<ReaderState> {
     await _progress.flush();
     await _endSitting(readLog);
     _wanted.clear();
+    pageShown(); // Nothing to wait for any more.
     _wake?.complete();
     _wake = null;
     _view = _restoreView = null;
@@ -1208,6 +1212,35 @@ class ReaderNotifier extends Notifier<ReaderState> {
     if (!_detecting) unawaited(_drain(book));
   }
 
+  /// Whether a [ReaderView] shows the open book (HomeScreen sets it), so
+  /// that detection has a first page to wait for: see [_firstPageShown].
+  bool hasView = false;
+
+  /// Waiting for the first page of the book just opened to be on screen.
+  Completer<void>? _unshown;
+  Timer? _unshownLimit;
+
+  /// The view has the page on screen, or cannot show it: detection may
+  /// start.
+  void pageShown() {
+    _unshownLimit?.cancel();
+    _unshownLimit = null;
+    _unshown?.complete();
+    _unshown = null;
+  }
+
+  /// Detection starts only when the book's first page is on screen: it
+  /// decodes that page too, a PDF's through the one PDFium there is, and
+  /// takes every core after that, so started at once it made the page the
+  /// reader is waiting for come later. Not for ever, in case the view never
+  /// gets to show it (the app was sent to the background meanwhile).
+  Future<void> _firstPageShown() async {
+    final unshown = _unshown;
+    if (unshown == null) return;
+    _unshownLimit ??= Timer(const Duration(seconds: 3), pageShown);
+    await unshown.future;
+  }
+
   /// Ends a low-priority rest early: the reader wants a page now.
   Completer<void>? _wake;
 
@@ -1221,6 +1254,7 @@ class ReaderNotifier extends Notifier<ReaderState> {
     final generation = _detectionGeneration;
     var last = Duration.zero;
     try {
+      await _firstPageShown();
       while (_wanted.isNotEmpty && ref.mounted && identical(state.book, book) && generation == _detectionGeneration) {
         // Nearest to the page being read first, ahead before behind.
         int next() => _wanted.reduce((a, b) {

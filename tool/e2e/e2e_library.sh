@@ -24,7 +24,7 @@ db="$PWD/$out/home/.local/share/org.snonux.comicredr/comicredr.sqlite"
 # Hard links where possible: the scan does not follow symlinks.
 add() { cp -l "$1" "$2" 2>/dev/null || cp -r "$1" "$2"; }
 for f in "$corpus"/golden-age/*.cbz; do add "$f" "$comics/Golden Age/"; done
-add "$corpus/silver-age/reptisaurus-v2-005.cbz" "$comics/"
+add "$corpus/pre-code/strange-suspense-stories-005.cbz" "$comics/"
 for f in "$corpus"/golden-age-pdf/*.pdf "$corpus"/bw-indie/*.pdf "$corpus"/modern-indie/*.pdf; do add "$f" "$comics/"; done
 for d in "$corpus"/modern/pepper-carrot-*; do cp -r "$d" "$comics/Pepper&Carrot/"; done
 python3 - "$comics" <<'EOF'
@@ -88,7 +88,7 @@ check() { # check "what" actual expected
 touch_() { echo "$@" >>"$touches"; sleep 0.016; }
 tap() { touch_ down 0 "$1" "$2"; touch_ up 0 "$1" "$2"; sleep 0.8; }
 
-# 4 golden age CBZ + Reptisaurus + 4 PDFs + 3 Pepper&Carrot folders + 2 Spirit.
+# 4 golden age CBZ + Strange Suspense + 4 PDFs + 3 Pepper&Carrot folders + 2 Spirit.
 expected=14
 t0=$(date +%s.%N)
 start --add-root "$comics"
@@ -157,7 +157,7 @@ xdotool click 1; sleep 2;                  shot 23_click_again_reads
 key Escape; sleep 1
 
 # A book copied into the folder while the app runs shows up by itself.
-add "$corpus/silver-age/space-war-002.cbz" "$comics/Golden Age/"
+add "$corpus/pre-code/this-magazine-is-haunted-008.cbz" "$comics/Golden Age/"
 for _ in $(seq 1 40); do [[ "$(sql 'select count(*) from books')" == "$((expected + 1))" ]] && break; sleep 0.5; done
 sleep 1.5;                                 shot 25_new_book_appeared
 check "book added while running" "$(sql 'select count(*) from books')" $((expected + 1))
