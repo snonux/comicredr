@@ -343,7 +343,7 @@ refreshes right away instead of within six hours.
 ## Cloud container setup
 
 - The Linux e2e scripts need
-  `apt-get install libgtk-3-dev libsecret-1-dev xvfb xdotool imagemagick sqlite3 openbox
+  `apt-get install libgtk-3-dev libsecret-1-dev xvfb xdotool xclip imagemagick sqlite3 openbox
   x11-utils desktop-file-utils wmctrl tesseract-ocr` first (xprop for e2e_fullscreen,
   update-desktop-database for e2e_images); most also use Python with
   Pillow, e2e_margins OpenCV (`pip install opencv-python-headless`), and
@@ -1962,8 +1962,9 @@ The audit of 2026-12-23 (same machine and method; list work timed on
   settings`). Detection started before the first page was shown and
   decoded the same page (a PDF through the one PDFium isolate); it now
   waits for `pageShown`, which the view calls, at most 3 s, and only when
-  there is a view (`hasView`). First page after `open`: CBZ 65 to 40 ms,
-  PDF 299 to 171 ms to have the book ready.
+  there is a view (`hasView`). From opening a comic read before to its
+  page on screen (median of 8): CBZ 265 to 202 ms, PDF 465 to 361 ms. The
+  very first start, which warms up the graphics too, gains only 5 to 8%.
 - Library lists: `naturalCompare` lowercased both whole paths per
   comparison; search lowercased every book's fields per letter typed;
   `collectionGroups` parsed every name each time; the reading query had

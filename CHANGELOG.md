@@ -5,7 +5,7 @@ lives in `pubspec.yaml`; `make version` prints it, `comicredr --version`
 reports it, and the app shows it in the library's status line and in
 the `?` overlay.
 
-## Unreleased
+## 0.12.2
 
 Faster, on Linux and Android alike:
 
@@ -15,7 +15,7 @@ Faster, on Linux and Android alike:
   gains the most.
 - Large libraries answer quicker: showing, sorting and searching a
   library of thousands of comics takes a half to a tenth of the time it
-  did, and so does starting the app with one.
+  did.
 - In guided view the next panel is made sharp while you read this one,
   so it no longer comes up soft first, and gliding between panels
   redraws less.

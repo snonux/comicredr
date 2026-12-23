@@ -8,7 +8,7 @@
 #
 # Makes its own two small books (a CBZ and a folder of pages), so it needs
 # no corpus. E2E_SKIP_BUILD=1 reuses the release build already in build/.
-# Needs: Xvfb, xdotool, ImageMagick, sqlite3, Python 3, a C compiler, X11
+# Needs: Xvfb, xdotool, xclip, ImageMagick, sqlite3, Python 3, a C compiler, X11
 # headers. Output: build/e2e-sidecar-dir/*.png and a pass/fail line per check.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -130,9 +130,10 @@ sleep 1.5
 click 150 59 # Home, out of Recent, which takes no path.
 shot 03_picker
 key ctrl+l
-# GTK completes a typed path inline: another build/e2e-* folder beside this
-# one turns "e" into "e2e-" and garbles the path, so run this one alone.
-xdotool type --delay 80 "$side" 2>/dev/null; sleep 0.5
+# Pasted, not typed: GTK completes a path as it is typed, and the keys that
+# follow land in the middle of what it filled in.
+printf %s "$side" | xclip -selection clipboard >/dev/null 2>&1
+key ctrl+a; key ctrl+v
 key Return # Into the folder; with the path field empty the picker takes it.
 key ctrl+a BackSpace
 click 1090 798

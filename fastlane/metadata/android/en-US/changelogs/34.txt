@@ -1,0 +1,3 @@
+Faster: comics open sooner, large libraries list, sort and search quicker, and guided view is sharp at once on the next panel.
+
+Fixed: comics no longer vanish when a library folder cannot be read; S3 sync no longer hangs on a lost connection; quick flicks in guided view are recognised more reliably; a page can no longer be dragged off the screen; the library's search box uses the whole header inside a folder.
