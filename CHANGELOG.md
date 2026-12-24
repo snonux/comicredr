@@ -5,6 +5,10 @@ lives in `pubspec.yaml`; `make version` prints it, `comicredr --version`
 reports it, and the app shows it in the library's status line and in
 the `?` overlay.
 
+## 0.12.3
+
+- The library filters now show that books with exactly 200 pages or a size of exactly 200 MB are included.
+
 ## 0.12.2
 
 Faster, on Linux and Android alike:

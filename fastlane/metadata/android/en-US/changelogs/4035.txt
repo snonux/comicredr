@@ -1,0 +1,1 @@
+The library filters now show that books with exactly 200 pages or a size of exactly 200 MB are included.
