@@ -1037,7 +1037,7 @@ void main() {
       expect(find.byKey(const Key('filterBarClear')), findsNothing);
       expect(find.text('The Spirit'), findsWidgets, reason: 'the folder tile; its books are inside it');
 
-      // By length: of these only the comic of 30 pages is 24 to 64 pages
+      // By length: of these only the comic of 30 pages is 24 to 63 pages
       // long. (The cursor is still in the search box, so by the button.)
       await tester.tap(find.byKey(const Key('filter')));
       await settle(tester);
@@ -1051,7 +1051,7 @@ void main() {
       expect(find.text('The Spirit #1'), findsNothing);
       expect(find.text('Sunday Strip #7'), findsNothing);
       expect(
-        find.descendant(of: find.byKey(const Key('filterBarPages')), matching: find.text('24 to 64 pages')),
+        find.descendant(of: find.byKey(const Key('filterBarPages')), matching: find.text('24 to 63 pages')),
         findsOne,
       );
       expect(
@@ -1070,6 +1070,10 @@ void main() {
       // By date: only the book changed over a year ago; the header button
       // opens it too.
       await tester.tap(find.byKey(const Key('filter')));
+      await settle(tester);
+      // The test font's wide letters wrap the sizes above onto more lines
+      // than the app's own font does, which leaves this chip out of sight.
+      await tester.ensureVisible(find.byKey(const Key('filterDate-older')));
       await settle(tester);
       await tester.tap(find.byKey(const Key('filterDate-older')));
       await settle(tester);

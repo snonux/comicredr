@@ -6,12 +6,15 @@ import 'library_store.dart';
 enum SizeRange {
   any('Any size'),
   under10('Under 10 MB', max: 10),
-  to50('10 to 50 MB', min: 10, max: 50),
-  to200('50 to 200 MB', min: 50, max: 200),
-  over200('Over 200 MB', min: 200);
+  to50('10 to under 50 MB', min: 10, max: 50),
+  to200('50 to under 200 MB', min: 50, max: 200),
+  over200('200 MB or more', min: 200);
 
   const SizeRange(this.label, {this.min, this.max});
 
+  /// What the filter calls the range, true to [min] and [max] on the bound
+  /// itself: 200 MB exactly is "200 MB or more". Free to reword, unlike the
+  /// value's own name ([over200]), which saved filters hold.
   final String label;
 
   /// Bounds in MB (10^6 bytes, as file managers count), from inclusive, to
@@ -54,12 +57,15 @@ enum DateRange {
 enum PageRange {
   any('Any length'),
   under24('Under 24 pages', max: 24),
-  to64('24 to 64 pages', min: 24, max: 64),
-  to200('64 to 200 pages', min: 64, max: 200),
-  over200('Over 200 pages', min: 200);
+  to64('24 to 63 pages', min: 24, max: 64),
+  to200('64 to 199 pages', min: 64, max: 200),
+  over200('200 pages or more', min: 200);
 
   const PageRange(this.label, {this.min, this.max});
 
+  /// What the filter calls the range, true to [min] and [max] as for
+  /// [SizeRange.label]. Pages are whole, so it ends on the last count taken,
+  /// one below [max].
   final String label;
 
   /// Bounds in pages, from inclusive, to exclusive; null is open.

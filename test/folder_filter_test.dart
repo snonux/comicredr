@@ -77,6 +77,39 @@ void main() {
     expect(f.hashCode, isNot(FolderFilter.none.hashCode));
   });
 
+  // 3i5: a comic of exactly 200 pages was in "Over 200 pages" and missing
+  // from "64 to 200 pages". The one range that takes a comic must be the one
+  // whose name says so, on the bound and right beside it.
+  test('a length is named for the page counts it takes, up to its bounds', () {
+    const named = {
+      23: 'Under 24 pages',
+      24: '24 to 63 pages',
+      63: '24 to 63 pages',
+      64: '64 to 199 pages',
+      199: '64 to 199 pages',
+      200: '200 pages or more',
+      201: '200 pages or more',
+    };
+    String name(int pages) => PageRange.values.singleWhere((r) => r != PageRange.any && r.accepts(pages)).label;
+    expect({for (final pages in named.keys) pages: name(pages)}, named);
+  });
+
+  test('a size is named for the bytes it takes, up to its bounds', () {
+    const mb = 1000000;
+    const named = {
+      10 * mb - 1: 'Under 10 MB',
+      10 * mb: '10 to under 50 MB',
+      50 * mb - 1: '10 to under 50 MB',
+      50 * mb: '50 to under 200 MB',
+      199 * mb: '50 to under 200 MB',
+      200 * mb - 1: '50 to under 200 MB',
+      200 * mb: '200 MB or more',
+      201 * mb: '200 MB or more',
+    };
+    String name(int bytes) => SizeRange.values.singleWhere((r) => r != SizeRange.any && r.accepts(bytes)).label;
+    expect({for (final bytes in named.keys) bytes: name(bytes)}, named);
+  });
+
   test('the parts combine', () {
     const f = FolderFilter(formats: {'cbz'}, size: SizeRange.to50, date: DateRange.week);
     final fresh = now.subtract(const Duration(days: 1));

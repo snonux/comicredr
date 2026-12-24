@@ -114,11 +114,11 @@ check() { # check "what" actual expected
 }
 # chip N: in the filter window, the Nth chip from the first type (Tab N
 # times) toggled with Space. Chips: CBZ, Image folder, PDF, Single image
-# (0-3), Any size, Under 10, 10 to 50, 50 to 200, Over 200 MB (4-8), Any
-# time, 24 hours, 7 days, 30 days, 12 months, Over a year (9-14),
-# Completed or not, Completed only, Not completed (15-17; tool/e2e/e2e_completed.sh
-# picks those), Any length, Under 24, 24 to 64, 64 to 200, Over 200 pages
-# (18-22), then Clear all (23).
+# (0-3), Any size, Under 10, 10 to under 50, 50 to under 200, 200 MB or
+# more (4-8), Any time, 24 hours, 7 days, 30 days, 12 months, Over a year
+# (9-14), Completed or not, Completed only, Not completed (15-17;
+# tool/e2e/e2e_completed.sh picks those), Any length, Under 24, 24 to 63,
+# 64 to 199, 200 pages or more (18-22), then Clear all (23).
 chip() { for _ in $(seq 1 "$1"); do xdotool key Tab; sleep 0.15; done; key space; }
 # first_in_golden_age: from the list of library folders (one Backspace up
 # from the top of the Folders tab, which is inside Comics, the only
@@ -153,7 +153,7 @@ check "the PDF opened first" "$(read_ zeppelin.pdf)" 1
 check "the filter is saved" "$(sql "select value like '%pdf%' from settings where key = 'library.folderFilter'")" 1
 stop
 
-# A restart keeps it; then by size: PDF off, 10 to 50 MB on.
+# A restart keeps it; then by size: PDF off, 10 to under 50 MB on.
 start --add-root "$comics" # In the library: the comic read last would open otherwise.
 tab f; shot 07_restart_filtered
 key BackSpace # Up to the list of library folders, where first_in_golden_age starts.
@@ -183,7 +183,7 @@ click $FUNNEL_X 28; sleep 1; shot 14_window_by_click
 chip 23; sleep 0.5; shot 15_clear_all; key Escape
 check "Clear all cleared it" "$(sql "select count(*) from settings where key = 'library.folderFilter'")" 0
 
-# By length, from the top: 24 to 64 pages leaves only Saga, so Modern is
+# By length, from the top: 24 to 63 pages leaves only Saga, so Modern is
 # the first folder and Saga its first comic.
 key BackSpace
 key shift+f; sleep 1; chip 20; shot 16_length_picked; key Escape; sleep 1; shot 17_length_top

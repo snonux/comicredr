@@ -264,15 +264,15 @@ Bookmarks alike.
 - **Type**: CBZ, CBT, PDF, EPUB, image folder or single image. Only the
   types your library has are offered. Pick one or several; none picked
   means every type.
-- **Size**: under 10 MB, 10 to 50 MB, 50 to 200 MB or over 200 MB. A
-  folder of page images counts all its pages together.
+- **Size**: under 10 MB, 10 to under 50 MB, 50 to under 200 MB, or
+  200 MB or more. A folder of page images counts all its pages together.
 - **Modified**: the file's own date, as your file manager shows it: the
   last 24 hours, 7 days, 30 days or 12 months, or over a year ago.
 - **Completed**: **Completed or not** shows them all, **Completed only**
   the comics you have [read to the end](#completed-comics), and **Not
   completed** hides those, which leaves what is still to read.
 - **Length**: how many pages a comic has: under 24 pages (a single
-  issue or a short story), 24 to 64, 64 to 200, or over 200 pages (a
+  issue or a short story), 24 to 63, 64 to 199, or 200 pages or more (a
   thick collection or a whole volume).
 
 The covers behind the window update as you pick. From the keyboard,
@@ -289,7 +289,7 @@ with a notice saying where it is. (`F`, `Tab` to **Not completed**,
 the tab at once and the cover next to it is selected, so `y`, `y`,
 `y` ticks off one after the other, and `Enter` opens what comes next.
 (After **Undo** the comic is back and the selection stays where it
-is.) For the thick volumes only, tap **Over 200 pages** under
+is.) For the thick volumes only, tap **200 pages or more** under
 **Length**, or press `Tab` until it is ringed and `Space`.
 
 On the Folders tab a subfolder with nothing that passes is hidden, and
